@@ -89,7 +89,9 @@
     off.onclick = () => hideContinue(card);
     card.addEventListener("contextmenu", async (e) => {
       e.preventDefault();
-      if (await choose(title, [["off", t("Togli da Continua a guardare"), "x"]]) === "off") hideContinue(card);
+      const pick = await choose(title, [["detail", episode ? t("Episodi") : t("Dettagli"), episode ? "list" : "info"], ["off", t("Togli da Continua a guardare"), "x"]]);
+      if (pick === "off") hideContinue(card);
+      else if (pick === "detail") card.hero.actions[1][3]();
     });
     return el("div", { className: "card-wrap wide" }, card, off);
   }
@@ -413,12 +415,15 @@
     return { id: item.id, title: item.display_title, poster: item.logo, year: item.year, quality: item.quality, rating: item.rating,
       actions: [["primary", "play", t("Guarda"), () => openDetail(item)], ["", "info", t("Dettagli"), () => openDetail(item)]] };
   }
+  // The series of the "continue watching" cards, for the player's "Episodi".
+  const seriesSeen = new Map();
   function heroFromContinue(c) {
     const episode = c.media === "episode";
     const title = episode ? c.series_title : c.title;
     const ep = episode ? "S" + c.season + "E" + c.number + " · " + c.title : "";
     const item = episode ? { id: c.series_id, kind: "series", display_title: c.series_title, logo: c.image }
       : { id: c.id, kind: "movie", display_title: c.title, year: c.year, logo: c.image };
+    if (episode) seriesSeen.set(c.series_id, item);
     // The time left on the button, as in "Riprendi · 48 min".
     const left = c.next ? "" : " · " + Math.max(1, Math.ceil((c.progress.duration - c.progress.position) / 60)) + " min";
     return { id: item.id, title, poster: c.image, year: c.year,
@@ -1640,6 +1645,7 @@
     $("player-audio").hidden = sess.audio.length < 2;
     $("player-subs").hidden = sess.subtitles.length === 0;
     $("player-next").hidden = !sess.next;
+    $("player-episodes").hidden = !(media === "episode" && sess.series_id);
     $("skip-intro").hidden = $("next-card").hidden = true;
     $("player").hidden = false;
     // The remembered language needs another track than the direct file plays.
@@ -2525,6 +2531,10 @@
       e.preventDefault();
       return;
     }
+    if (key === "Info" && document.activeElement && document.activeElement.hero) {
+      const info = (document.activeElement.hero.actions || []).find((a) => a[1] === "info");
+      if (info) { info[3](); e.preventDefault(); return; }
+    }
     if ((key === "Red" || key === "Delete") && document.activeElement && document.activeElement.dataset.continue) {
       hideContinue(document.activeElement);
       e.preventDefault();
@@ -2560,6 +2570,16 @@
         else if (p && p.ts) { p.ts.goLive(); showBar(); }
       },
       next: () => playNext(true),
+      // Fell asleep: out of the episode onto the series, to pick another.
+      episodes: () => {
+        const p = state.play, from = state.playFrom;
+        if (!p || !p.sess.series_id) return;
+        const series = state.detail && state.detail.id === p.sess.series_id ? state.detail
+          : seriesSeen.get(p.sess.series_id) || { id: p.sess.series_id, kind: "series", display_title: (p.title || "").split(" · ")[0] };
+        stopPlayback(true);
+        openDetail(series);
+        if (from && !from.closest("#detail")) state.detailFrom = from;
+      },
       fullscreen: toggleFullscreen,
     })[b.dataset.action]();
   });

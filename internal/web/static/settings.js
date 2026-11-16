@@ -131,7 +131,10 @@ const fromEntries = (pairs) => pairs.reduce((o, [k, v]) => { o[k] = v; return o;
   // Phone: from a section back to the list; otherwise back to the menu.
   // Fields changed and not saved yet, in the page: a field the person
   // changed is marked; saving redraws the page with new fields.
-  document.addEventListener("input", (e) => { if (e.target.closest("main")) e.target.dataset.changed = "1"; }, true);
+  // Not those that save themselves on change (categories) or only filter.
+  document.addEventListener("input", (e) => {
+    if (e.target.closest("main") && !e.target.onchange && e.target.type !== "search") e.target.dataset.changed = "1";
+  }, true);
   document.addEventListener("submit", (e) => {
     // A second press while the first is being saved is ignored (it
     // created the profile twice, then said the name was taken).
@@ -192,6 +195,8 @@ const fromEntries = (pairs) => pairs.reduce((o, [k, v]) => { o[k] = v; return o;
   }
 
   let renderSeq = 0;
+  let lastInContent = null;
+  document.addEventListener("focusin", (e) => { if ($("content").contains(e.target)) lastInContent = e.target; });
   async function render() {
     const my = ++renderSeq;
     document.body.classList.toggle("at-list", !state.view);
@@ -207,8 +212,18 @@ const fromEntries = (pairs) => pairs.reduce((o, [k, v]) => { o[k] = v; return o;
     // the menu).
     const again = main.dataset.view === state.view;
     main.dataset.view = state.view;
-    const was = again && main.contains(document.activeElement) ? document.activeElement : null;
-    const wasKey = was ? was.tagName + "|" + was.textContent.trim() : "";
+    // A control disabled while saving drops the focus to the page: then the
+    // last one focused in the section counts.
+    const active = document.activeElement;
+    const was = !again ? null : main.contains(active) ? active
+      : (!active || active === document.body) && lastInContent && main.contains(lastInContent) ? lastInContent : null;
+    // Found again by its kind and text and, among equals (ticks, "Libera"),
+    // by its place; else by its place among all controls.
+    const controls = () => [...main.querySelectorAll(CONTROLS)];
+    const keyOf = (x) => x.tagName + "|" + (x.type || "") + "|" + x.textContent.trim();
+    const wasKey = was ? keyOf(was) : "";
+    const wasNth = was ? controls().filter((x) => keyOf(x) === wasKey).indexOf(was) : -1;
+    const wasPos = was ? controls().indexOf(was) : -1;
     if (!again) main.replaceChildren(el("p", { className: "note" }, t("Caricamento…")));
     // The section is drawn aside and shown only if no newer render started
     // meanwhile: a slow answer must not cover the section picked after it.
@@ -223,8 +238,10 @@ const fromEntries = (pairs) => pairs.reduce((o, [k, v]) => { o[k] = v; return o;
       main.replaceChildren(el("p", { className: "note bad" }, e.message));
     }
     if (was && !main.contains(document.activeElement)) {
-      const same = [...main.querySelectorAll(was.tagName)].find((x) => x.tagName + "|" + x.textContent.trim() === wasKey);
-      if (same) same.focus({ preventScroll: true });
+      const all = controls().filter((x) => !x.disabled && x.offsetParent !== null);
+      const same = all.filter((x) => keyOf(x) === wasKey);
+      const target = same[Math.min(Math.max(wasNth, 0), same.length - 1)] || all[Math.min(wasPos, all.length - 1)];
+      if (target) target.focus({ preventScroll: true });
     }
     if (!document.activeElement || document.activeElement === document.body) {
       const item = document.querySelector(".item.active");
