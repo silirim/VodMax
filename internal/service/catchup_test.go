@@ -3,7 +3,9 @@ package service
 import (
 	"context"
 	"errors"
+	"io"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -102,6 +104,41 @@ func TestCatchupRemuxTS(t *testing.T) {
 				t.Errorf("ts %v: %q in %s", c.ts, a, args)
 			}
 		}
+	}
+}
+
+// Without ffmpeg (the Android app on its own) the archive goes to the
+// app's player as it is, from the minute asked.
+func TestCatchupWithoutFFmpeg(t *testing.T) {
+	s, sub := oneConnectionService(t)
+	s.SetFFmpeg(filepath.Join(t.TempDir(), "none"), "")
+	asked := make(chan string, 1)
+	panel := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked <- r.URL.Path
+		w.Write([]byte("GTSDATA"))
+	}))
+	defer panel.Close()
+	client, err := xtream.New(panel.URL, "u", "p", http.DefaultClient)
+	if err != nil {
+		t.Fatal(err)
+	}
+	start := time.Now().Add(-30 * time.Minute)
+	sess := &vodSession{id: "sessgggg", viewer: "salotto-tv-01", media: "catchup", subID: sub, mode: "remux",
+		internal: "tokengggg", expires: time.Now().Add(time.Hour),
+		catchup: &catchupInfo{client: client, streamID: "101", start: start, stop: start.Add(time.Hour), loc: time.UTC},
+		probe:   &probeResult{VideoCodec: "h264", Audio: []Track{}, Subtitles: []Track{}}}
+	s.addVODSession(sess)
+	st, err := s.OpenRemux(context.Background(), sess.id, 20*60+15, false, -1, -1, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(st)
+	st.Close()
+	if string(body) != "GTSDATA" || st.ContentType != "video/mp2t" {
+		t.Errorf("got %q, %s", body, st.ContentType)
+	}
+	if path := <-asked; !strings.Contains(path, "/timeshift/u/p/11/") {
+		t.Errorf("archive asked %s, want 11 minutes", path)
 	}
 }
 

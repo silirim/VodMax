@@ -280,7 +280,8 @@ Nella prima schermata scegli **Usa questo dispositivo da solo**: l'app
 avvia un server VodMax tutto suo dentro il dispositivo e apre Impostazioni
 → Abbonamenti: scegli come raggiungere il provider e aggiungi la playlist
 come sopra. Limiti: niente registrazioni né pausa della diretta (sul
-dispositivo non c'è ffmpeg); film, serie e diretta funzionano. Il
+dispositivo non c'è ffmpeg); film, serie, diretta e archivio dei canali che
+lo hanno (dalla 0.6.23) funzionano. Il
 dispositivo contatta la playlist da sé (tramite la sua VPN, se l'hai
 scelta). Hai perso i diritti di amministratore (PIN dimenticato, un backup
 ripristinato con un PIN che non conosci)? Scegli *Cambia server* e poi di

@@ -768,6 +768,22 @@ func (s *Service) OpenRemux(ctx context.Context, sessionID string, position floa
 		sess.url = c.client.CatchupURL(c.streamID, from, end.Sub(from)+time.Minute, c.loc)
 		s.vod.mu.Unlock()
 		skip, position = position-minute.Seconds(), 0
+		// No ffmpeg (the Android app on its own): the archive's MPEG-TS as
+		// it is, for the app's player, which reads it.
+		// shortcut: starts at the minute, up to 59 s before the position; skip by reading if it matters.
+		if _, err := exec.LookPath(s.ffmpegBin()); err != nil {
+			resp, err := s.upstream(streamCtx, sess.subID, sess.url, "")
+			if err != nil {
+				release()
+				return nil, err
+			}
+			if resp.StatusCode != http.StatusOK {
+				resp.Body.Close()
+				release()
+				return nil, fmt.Errorf("archivio del provider: %s", resp.Status)
+			}
+			return &Stream{ReadCloser: &releasingBody{ReadCloser: resp.Body, release: release}, ContentType: "video/mp2t", Title: sess.title}, nil
+		}
 		args = append(args, "-fflags", "+genpts+discardcorrupt", "-f", "mpegts")
 	} else {
 		args = append(args, "-format_whitelist", vodFormats)
