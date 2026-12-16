@@ -224,7 +224,10 @@ video::cue { font-size: 1.6rem; background: rgba(0, 0, 0, 0.65); }
 
 /* Seek bar: a taller area to click or drag, the time under the pointer. */
 .player-seek { position: relative; flex: 1; min-width: 0; padding: 0.7rem 0; cursor: pointer; touch-action: none; }
-.player-seek:hover .player-progress, .player-seek.dragging .player-progress { height: 10px; }
+.player-seek:hover .player-progress, .player-seek.dragging .player-progress, .player-seek:focus .player-progress { height: 10px; }
+.player-seek:focus { outline: none; }
+.player-seek:focus .player-progress { box-shadow: var(--glow); }
+.player-seek:focus .player-progress div::after { transform: scale(1); }
 .player-hover { position: absolute; bottom: 1.8rem; padding: 0.2rem 0.6rem; font-size: var(--t-s); font-weight: 600; color: var(--text); background: rgba(10, 12, 18, 0.9);
   border: 1px solid var(--glass-line); border-radius: var(--r-xs); transform: translateX(-50%); pointer-events: none; }
 

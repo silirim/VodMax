@@ -2460,6 +2460,13 @@
       // Moving among the on-screen buttons and track menu.
       const inBar = document.activeElement && ($("player-bar").contains(document.activeElement) || $("player-extra").contains(document.activeElement));
       if (inBar) {
+        // The progress bar: ◀ ▶ skip as with the bar closed, OK pauses, ▼ to Pause.
+        const onBar = document.activeElement === $("player-seek") && { ArrowLeft: () => seek(-10), ArrowRight: () => seek(30), OK: toggle, ArrowDown: () => $("player-toggle").focus() }[key];
+        if (onBar) {
+          onBar();
+          e.preventDefault();
+          return;
+        }
         if (key.startsWith("Arrow")) { moveFocus(key); showBar(); e.preventDefault(); return; }
         if (key === "OK") { document.activeElement.click(); showBar(); e.preventDefault(); return; }
         if (key === "Back" || key === "Backspace") {
