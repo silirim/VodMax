@@ -1049,7 +1049,8 @@
         case "ArrowLeft": openList((o.listIndex + LISTS.length - 1) % LISTS.length); break;
         case "ArrowRight": openList((o.listIndex + 1) % LISTS.length); break;
         case "OK": if (state.folders && o.selected < 0) pickFolder(); else pickFromList(); break;
-        case "Yellow": toggleFavorite(o.channels[o.selected]); break;
+        // Info: the Fire TV's ☰ key, for remotes without Yellow.
+        case "Yellow": case "Info": toggleFavorite(o.channels[o.selected]); break;
         case "Red": hideChannel(o.channels[o.selected]); break;
         case "Blue": record(o.channels[o.selected]); break;
         case "Back": closeList(); break;
@@ -1060,11 +1061,12 @@
         // P+ goes to the next number up, as on a set-top box.
         case "ChannelUp": endBrowse(); step(1); break;
         case "ChannelDown": endBrowse(); step(-1); break;
-        // With the controls on screen (after a pause or a skip), Up and
-        // Down go into them; otherwise they browse the channels.
+        // Down goes into the controls (Preferito, Registra… for remotes
+        // without colours, like the Fire TV's), as Up does with them on
+        // screen; otherwise Up browses the channels, and both while browsing.
         case "ArrowUp":
         case "ArrowDown":
-          if (!$("controls").hidden && state.browse === null) focusControls();
+          if (state.browse === null && (key === "ArrowDown" || !$("controls").hidden)) focusControls();
           else browseStep(key === "ArrowUp" ? -1 : 1);
           break;
         case "OK":

@@ -270,8 +270,9 @@ Fire TV Cube, TV Fire TV). **Non** funziona sulla Fire TV Stick 4K Select
 3. Apri VodMax: scrivi l'indirizzo del server, oppure scegli *Usa questo
    dispositivo da solo*.
 
-Il telecomando Fire TV non ha tasti dei canali né colorati: in diretta usa
-Su/Giù e OK (elenco dei canali).
+Il telecomando Fire TV non ha tasti dei canali né colorati: in diretta Su
+scorre i canali, Giù apre i tasti (Preferito, Registra…), OK l'elenco dei
+canali; nell'elenco il tasto ☰ mette o toglie il preferito.
 
 ### Fire TV e Android senza server
 
