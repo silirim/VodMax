@@ -69,7 +69,10 @@ final class LocalServer {
             }).start();
             long until = System.currentTimeMillis() + 30000;
             while (!running()) {
-                if (exited(p)) throw new Exception(context.getString(R.string.local_exited, p.exitValue()));
+                if (exited(p)) {
+                    Thread.sleep(300); // the log thread copies the last lines
+                    throw new Exception(context.getString(R.string.local_exited, p.exitValue()) + lastLine(log));
+                }
                 if (System.currentTimeMillis() > until) throw new Exception(context.getString(R.string.local_no_answer));
                 Thread.sleep(300);
             }
@@ -140,6 +143,21 @@ final class LocalServer {
     }
 
     // The last run's output, for when something goes wrong.
+    // The server's last words, so a photo of the error says why it stopped.
+    private static String lastLine(File log) {
+        try (InputStream in = new FileInputStream(log)) {
+            ByteArrayOutputStream b = new ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            for (int n; (n = in.read(buf)) > 0; ) b.write(buf, 0, n);
+            String[] lines = b.toString("UTF-8").trim().split("\n");
+            String last = lines[lines.length - 1].trim();
+            for (String l : lines) if (l.startsWith("fatal error") || l.startsWith("panic") || l.startsWith("SIG")) { last = l.trim(); break; }
+            return last.isEmpty() ? "" : "\n" + (last.length() > 200 ? last.substring(0, 200) : last);
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
     private static void copyLog(InputStream in, File log) {
         try (OutputStream out = new FileOutputStream(log, false)) {
             byte[] buf = new byte[8192];

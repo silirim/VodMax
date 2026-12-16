@@ -1,0 +1,36 @@
+// Added by clients/android/build-server.sh to a copy of modernc.org/libc for
+// the Android build only (not part of the upstream module).
+//
+// Android 8-10 kill an app process that makes a syscall their seccomp filter
+// does not know (SIGSYS, the server exits with code 2) instead of failing it
+// with ENOSYS. The SQLite C library tries the newer statx and 64-bit-time
+// syscalls first, so on Android 9 (Fire OS 7) the server died at start.
+// Failing every syscall from statx on with ENOSYS, as an older kernel would,
+// makes the library fall back to the old ones on every Android version.
+
+package libc
+
+import (
+	"runtime"
+
+	"golang.org/x/sys/unix"
+)
+
+// statx's number: the first syscall Android 9's filter does not know.
+var androidFirstNew = map[string]uintptr{"arm": 397, "arm64": 291, "amd64": 332, "386": 383}[runtime.GOARCH]
+
+func androidNew(trap uintptr) bool { return androidFirstNew != 0 && trap >= androidFirstNew }
+
+func androidSyscall(trap, a1, a2, a3 uintptr) (uintptr, uintptr, unix.Errno) {
+	if androidNew(trap) {
+		return ^uintptr(0), 0, unix.ENOSYS
+	}
+	return unix.Syscall(trap, a1, a2, a3)
+}
+
+func androidSyscall6(trap, a1, a2, a3, a4, a5, a6 uintptr) (uintptr, uintptr, unix.Errno) {
+	if androidNew(trap) {
+		return ^uintptr(0), 0, unix.ENOSYS
+	}
+	return unix.Syscall6(trap, a1, a2, a3, a4, a5, a6)
+}
