@@ -336,7 +336,10 @@ public class PlayerActivity extends Activity {
 
             @Override
             public void onPlayerError(PlaybackException e) {
-                error = e.getErrorCodeName() + ": " + e.getMessage();
+                // The decoder can't take the picture (a 1440p/4K file on a 1080p stick): say so in words.
+                boolean tooBig = e.errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED
+                        || e.errorCode == PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES;
+                error = tooBig ? getString(R.string.player_too_big) : e.getErrorCodeName() + ": " + e.getMessage();
                 finishWithResult();
             }
 

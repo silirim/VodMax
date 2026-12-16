@@ -38,4 +38,5 @@
     <string name="copy_network">In attesa della rete</string>
     <string name="copy_folder">Cartella non raggiungibile: ricollega la chiavetta o scegli di nuovo la cartella</string>
     <string name="copy_app_folder">Su questo box i file copiati si cancellano se disinstalli VodMax</string>
+    <string name="player_too_big">questo dispositivo non riesce a riprodurre questa versione (risoluzione troppo alta): scegline una HD da Altre versioni</string>
 </resources>

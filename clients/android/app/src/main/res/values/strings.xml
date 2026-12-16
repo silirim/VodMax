@@ -38,4 +38,5 @@
     <string name="copy_network">Waiting for the network</string>
     <string name="copy_folder">Folder not reachable: plug the USB stick back in or choose the folder again</string>
     <string name="copy_app_folder">On this box, copied files are deleted if you uninstall VodMax</string>
+    <string name="player_too_big">this device can\'t play this version (resolution too high): pick an HD one from Other versions</string>
 </resources>

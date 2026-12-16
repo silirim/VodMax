@@ -1521,7 +1521,10 @@
   }
 
   async function showVariants(item) {
-    const list = await api("GET", "/api/v1/items/" + item.id + "/variants");
+    let list = await api("GET", "/api/v1/items/" + item.id + "/variants");
+    // A device that can't decode past 1080p (Fire TV Stick) gets the 4K ones last: they'd fail.
+    const native = window.VodMax.native;
+    if (native && typeof native.decodes === "function" && !native.decodes(2560, 1440)) list = [...list.filter((v) => v.quality !== 4), ...list.filter((v) => v.quality === 4)];
     $("episodes").className = "episodes";
     $("episodes").replaceChildren(...list.map((v) => {
       const b = el("button", { className: "focusable" }, el("span", { className: "n" }, { 4: "4K", 3: "FHD", 2: "HD", 1: "SD" }[v.quality] || ""),

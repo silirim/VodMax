@@ -448,6 +448,20 @@ public class MainActivity extends Activity {
             return BuildConfig.VERSION_NAME;
         }
 
+        /** Whether an H.264 or HEVC decoder here takes a picture this big (false for 1440p on a 1080p stick). */
+        @JavascriptInterface
+        public boolean decodes(int width, int height) {
+            for (android.media.MediaCodecInfo c : new android.media.MediaCodecList(android.media.MediaCodecList.REGULAR_CODECS).getCodecInfos()) {
+                if (c.isEncoder()) continue;
+                for (String type : c.getSupportedTypes()) {
+                    if (!type.equals("video/avc") && !type.equals("video/hevc")) continue;
+                    android.media.MediaCodecInfo.VideoCapabilities v = c.getCapabilitiesForType(type).getVideoCapabilities();
+                    if (v != null && v.isSizeSupported(width, height)) return true;
+                }
+            }
+            return false;
+        }
+
         /** {url, title, start (s), live, next (title of the next episode),
          *  markers {intro_start, intro_end, credits}} → the native player. */
         @JavascriptInterface

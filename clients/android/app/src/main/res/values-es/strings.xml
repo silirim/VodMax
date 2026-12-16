@@ -38,4 +38,5 @@
     <string name="copy_network">Esperando la red</string>
     <string name="copy_folder">Carpeta no accesible: vuelve a conectar la memoria USB o elige de nuevo la carpeta</string>
     <string name="copy_app_folder">En este dispositivo, los archivos copiados se borran si desinstalas VodMax</string>
+    <string name="player_too_big">este dispositivo no puede reproducir esta versión (resolución demasiado alta): elige una HD en Otras versiones</string>
 </resources>

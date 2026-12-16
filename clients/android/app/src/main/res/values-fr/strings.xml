@@ -38,4 +38,5 @@
     <string name="copy_network">En attente du réseau</string>
     <string name="copy_folder">Dossier inaccessible : rebranchez la clé USB ou choisissez à nouveau le dossier</string>
     <string name="copy_app_folder">Sur ce boîtier, les fichiers copiés sont supprimés si vous désinstallez VodMax</string>
+    <string name="player_too_big">cet appareil ne peut pas lire cette version (résolution trop élevée) : choisis-en une HD dans Autres versions</string>
 </resources>
