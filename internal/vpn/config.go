@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"net/netip"
+	"regexp"
 	"strconv"
 	"strings"
 )
@@ -63,9 +64,17 @@ var ignoredKeys = map[string]bool{
 
 // ParseConfig reads a wg-quick style .conf file.
 func ParseConfig(r io.Reader) (*Config, error) {
+	raw, err := io.ReadAll(io.LimitReader(r, 64*1024))
+	if err != nil {
+		return nil, err
+	}
+	text := string(raw)
+	if !strings.Contains(strings.TrimSpace(text), "\n") {
+		text = unflatten(text)
+	}
 	cfg := &Config{}
 	section, peers := "", 0
-	scanner := bufio.NewScanner(io.LimitReader(r, 64*1024))
+	scanner := bufio.NewScanner(strings.NewReader(text))
 	for line := 1; scanner.Scan(); line++ {
 		text := strings.TrimSpace(scanner.Text())
 		if i := strings.IndexAny(text, "#;"); i >= 0 {
@@ -102,6 +111,31 @@ func ParseConfig(r io.Reader) (*Config, error) {
 		return nil, err
 	}
 	return cfg, cfg.Validate()
+}
+
+// flatBreak finds where a line started: a section, or a known key after a space.
+var flatBreak = regexp.MustCompile(`(?i)\[(interface|peer)\]|(^|\s)(privatekey|address|dns|mtu|publickey|presharedkey|allowedips|endpoint|persistentkeepalive|table|preup|postup|predown|postdown|saveconfig|listenport|fwmark)\s*=`)
+
+// unflatten breaks into lines a .conf that arrived on one (pasted from a
+// phone into a TV's text field). A key right after "#" was on a commented
+// line, as Proton's IPv6 Endpoint, and stays commented.
+func unflatten(s string) string {
+	var b strings.Builder
+	last := 0
+	for _, m := range flatBreak.FindAllStringIndex(s, -1) {
+		start := m[0]
+		for start < m[1] && (s[start] == ' ' || s[start] == '\t') {
+			start++
+		}
+		before := strings.TrimRight(s[last:start], " \t")
+		b.WriteString(before + "\n")
+		if strings.HasSuffix(before, "#") || strings.HasSuffix(before, ";") {
+			b.WriteString("#")
+		}
+		last = start
+	}
+	b.WriteString(s[last:])
+	return b.String()
 }
 
 func (c *Config) set(section, key, value string) error {

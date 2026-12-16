@@ -69,3 +69,25 @@ func TestKeysNeverPrinted(t *testing.T) {
 		}
 	}
 }
+
+// A Proton .conf pasted from a phone into the TV's field: one line, comments
+// included, and a commented IPv6 Endpoint that must stay ignored.
+func TestParseConfigOneLine(t *testing.T) {
+	priv, pub := testKeyPair(t)
+	flat := "[Interface] # Key for tv # Bouncing = 7 # NetShield = 0 # VPN Accelerator = on PrivateKey = " + b64(priv) +
+		" Address = 10.2.0.2/32, 2a07:b944::2:2/128 DNS = 10.2.0.1, 2a07:b944::2:1  [Peer] # CH#633 PublicKey = " + b64(pub) +
+		" AllowedIPs = 0.0.0.0/0, ::/0 Endpoint = 79.127.184.1:51820  # Uncomment the following line (delete the # symbol) to connect using IPv6. # Endpoint = [2001:ac8:24:6a8::30]:51820 PersistentKeepalive = 15"
+	cfg, err := ParseConfig(strings.NewReader(flat))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.PrivateKey != priv || cfg.PeerPublicKey != pub || len(cfg.Addresses) != 2 || len(cfg.DNS) != 2 || len(cfg.AllowedIPs) != 2 {
+		t.Fatalf("parsed: addr %v dns %v allowed %v", cfg.Addresses, cfg.DNS, cfg.AllowedIPs)
+	}
+	if got := fmt.Sprint(cfg.Endpoint); !strings.Contains(got, "79.127.184.1") {
+		t.Fatalf("endpoint %q: the commented IPv6 one was taken", got)
+	}
+	if cfg.keepalive() != 15 {
+		t.Fatalf("keepalive %d", cfg.keepalive())
+	}
+}
