@@ -47,6 +47,9 @@ final class LocalServer {
                 "-listen", "127.0.0.1:8095");
             // Local times (the nightly sync, the guide) need the zone.
             pb.environment().put("TZ", TimeZone.getDefault().getID());
+            // Android has no /tmp: SQLite needs a temp folder to sort a big
+            // catalogue (else "disk I/O error (6410)"), Go for its own files.
+            pb.environment().put("TMPDIR", context.getCacheDir().getAbsolutePath());
             pb.redirectErrorStream(true);
             process = pb.start();
             File log = new File(context.getFilesDir(), "server.log");
