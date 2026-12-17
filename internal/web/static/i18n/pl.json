@@ -891,5 +891,6 @@
   "Nascondere «{name}»? Lo rimetti da Impostazioni › Categorie.": "Ukryć «{name}»? Przywrócisz go w Ustawienia › Kategorie.",
   "Nascosto: {name}": "Ukryto: {name}",
   "Di nuovo visibile: {name}": "Znów widoczny: {name}",
-  "Nascosti uno per uno ({n})": "Ukryte pojedynczo ({n})"
+  "Nascosti uno per uno ({n})": "Ukryte pojedynczo ({n})",
+  "IP visto dal provider": "IP widziane przez dostawcę"
 }

@@ -891,5 +891,6 @@
   "Nascondere «{name}»? Lo rimetti da Impostazioni › Categorie.": "Masquer «{name}» ? Vous pourrez le rétablir dans Réglages › Catégories.",
   "Nascosto: {name}": "Masqué : {name}",
   "Di nuovo visibile: {name}": "De nouveau visible : {name}",
-  "Nascosti uno per uno ({n})": "Masqués un par un ({n})"
+  "Nascosti uno per uno ({n})": "Masqués un par un ({n})",
+  "IP visto dal provider": "IP vue par le fournisseur"
 }

@@ -674,6 +674,13 @@ const fromEntries = (pairs) => pairs.reduce((o, [k, v]) => { o[k] = v; return o;
     main.replaceChildren(...parts);
   }
 
+  // The address the provider sees (asked through the VPN, filled in when it comes).
+  function publicIP(id) {
+    const b = el("b", {}, "…");
+    api("GET", "/api/v1/vpn/" + id + "/ip").then((r) => { b.textContent = r.ip + (r.country ? " (" + window.VodMax.countryName(r.country) + ")" : ""); })
+      .catch(() => { b.textContent = "?"; });
+    return el("span", {}, t("IP visto dal provider") + " ", b);
+  }
   function vpnBox(v) {
     const st = v.status || {};
     const connected = v.running && st.connected;
@@ -683,7 +690,8 @@ const fromEntries = (pairs) => pairs.reduce((o, [k, v]) => { o[k] = v; return o;
         : connected ? t("collegata") : v.running ? t("in collegamento") : t("non collegata"))),
       st.last_handshake && st.last_handshake !== "0001-01-01T00:00:00Z" ? el("span", {}, t("Ultimo handshake") + " ", el("b", {}, when(st.last_handshake))) : null,
       v.running ? el("span", {}, t("Traffico") + " ", el("b", {}, t("{mb} MB ricevuti", { mb: ((st.rx_bytes || 0) / 1e6).toFixed(1) }))) : null,
-      v.health && v.health.reconnects > 0 ? el("span", {}, t("Ricollegamenti automatici") + " ", el("b", {}, v.health.reconnects)) : null),
+      v.health && v.health.reconnects > 0 ? el("span", {}, t("Ricollegamenti automatici") + " ", el("b", {}, v.health.reconnects)) : null,
+      connected ? publicIP(v.id) : null),
       v.health && !v.health.ok ? el("p", { className: "note bad" }, "⚠ " + t("{error} (da {since})", { error: v.health.error, since: when(v.health.since) })) : null);
     const connect = button(v.running ? t("Scollega") : t("Collega"), async () => {
       connect.disabled = true;

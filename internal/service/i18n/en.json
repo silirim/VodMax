@@ -340,5 +340,7 @@
   "questo è il link di una cartella di Dropbox: condividi il file della playlist, non la cartella": "this is the link of a Dropbox folder: share the playlist file, not the folder",
   "Google Drive non ha dato il file nemmeno dopo la conferma: scaricalo e caricalo da qui": "Google Drive did not give the file even after the confirmation: download it and upload it here",
   "Dropbox non ha dato il file: controlla che sia condiviso con chiunque abbia il link": "Dropbox did not give the file: check that it is shared with anyone with the link",
-  "Google Drive non ha dato il file: controlla che sia condiviso con chiunque abbia il link": "Google Drive did not give the file: check that it is shared with anyone with the link"
+  "Google Drive non ha dato il file: controlla che sia condiviso con chiunque abbia il link": "Google Drive did not give the file: check that it is shared with anyone with the link",
+  "VPN non collegata": "VPN not connected",
+  "indirizzo pubblico non letto: risposta inattesa": "public address not read: unexpected answer"
 }

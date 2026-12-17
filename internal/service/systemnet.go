@@ -3,7 +3,11 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
+	"io"
 	"net"
+	"net/http"
+	"strings"
 	"syscall"
 	"time"
 
@@ -50,4 +54,46 @@ func refuseLocal(_, address string, _ syscall.RawConn) error {
 		return errLocalAddress
 	}
 	return nil
+}
+
+// publicIPURL answers "ip=…" and "loc=…" (the country); by address, so no
+// name to resolve. A variable for the tests.
+var publicIPURL = "https://1.1.1.1/cdn-cgi/trace"
+
+// VPNPublicIP asks, through a VPN already in use, the address its traffic
+// leaves from (what the provider sees) and that address's country.
+func (s *Service) VPNPublicIP(ctx context.Context, id int64) (ip, country string, err error) {
+	s.mu.Lock()
+	t := s.tunnels[id]
+	s.mu.Unlock()
+	if t == nil || !t.Up() {
+		return "", "", invalid("VPN non collegata")
+	}
+	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, publicIPURL, nil)
+	if err != nil {
+		return "", "", err
+	}
+	client := &http.Client{Transport: &http.Transport{DialContext: t.DialContext}}
+	resp, err := client.Do(req)
+	if err != nil {
+		return "", "", fmt.Errorf("indirizzo pubblico non letto: %w", err)
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 4096))
+	if err != nil {
+		return "", "", err
+	}
+	for _, line := range strings.Split(string(body), "\n") {
+		if k, v, ok := strings.Cut(line, "="); ok && k == "ip" {
+			ip = v
+		} else if ok && k == "loc" {
+			country = v
+		}
+	}
+	if net.ParseIP(ip) == nil {
+		return "", "", errors.New("indirizzo pubblico non letto: risposta inattesa")
+	}
+	return ip, country, nil
 }

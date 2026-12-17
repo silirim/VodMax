@@ -891,5 +891,6 @@
   "Nascondere «{name}»? Lo rimetti da Impostazioni › Categorie.": "Nascondere «{name}»? Lo rimetti da Impostazioni › Categorie.",
   "Nascosto: {name}": "Nascosto: {name}",
   "Di nuovo visibile: {name}": "Di nuovo visibile: {name}",
-  "Nascosti uno per uno ({n})": "Nascosti uno per uno ({n})"
+  "Nascosti uno per uno ({n})": "Nascosti uno per uno ({n})",
+  "IP visto dal provider": "IP visto dal provider"
 }

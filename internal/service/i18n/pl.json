@@ -340,5 +340,7 @@
   "questo è il link di una cartella di Dropbox: condividi il file della playlist, non la cartella": "to link do folderu Dropbox: udostępnij plik playlisty, nie folder",
   "Google Drive non ha dato il file nemmeno dopo la conferma: scaricalo e caricalo da qui": "Dysk Google nie wydał pliku nawet po potwierdzeniu: pobierz go i prześlij tutaj",
   "Dropbox non ha dato il file: controlla che sia condiviso con chiunque abbia il link": "Dropbox nie wydał pliku: sprawdź, czy jest udostępniony każdemu, kto ma link",
-  "Google Drive non ha dato il file: controlla che sia condiviso con chiunque abbia il link": "Dysk Google nie wydał pliku: sprawdź, czy jest udostępniony każdemu, kto ma link"
+  "Google Drive non ha dato il file: controlla che sia condiviso con chiunque abbia il link": "Dysk Google nie wydał pliku: sprawdź, czy jest udostępniony każdemu, kto ma link",
+  "VPN non collegata": "VPN nie jest połączony",
+  "indirizzo pubblico non letto: risposta inattesa": "nie odczytano adresu publicznego: nieoczekiwana odpowiedź"
 }

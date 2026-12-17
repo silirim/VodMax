@@ -64,6 +64,7 @@ func Handler(svc *service.Service, token string, log *slog.Logger) http.Handler 
 	route("POST /api/v1/vpn", levelAdmin, a.addVPN)
 	route("POST /api/v1/vpn/{id}/connect", levelAdmin, a.connectVPN)
 	route("POST /api/v1/vpn/{id}/disconnect", levelAdmin, a.disconnectVPN)
+	route("GET /api/v1/vpn/{id}/ip", levelAdmin, a.vpnPublicIP)
 	route("DELETE /api/v1/vpn/{id}", levelAdmin, a.deleteVPN)
 	route("PATCH /api/v1/vpn/{id}", levelAdmin, a.patchVPN)
 	route("GET /api/v1/status", levelViewer, a.status)
@@ -410,6 +411,20 @@ func (a *api) connectVPN(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, st)
+}
+
+func (a *api) vpnPublicIP(w http.ResponseWriter, r *http.Request) {
+	id, err := pathID(r)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	ip, country, err := a.svc.VPNPublicIP(r.Context(), id)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"ip": ip, "country": country})
 }
 
 func (a *api) disconnectVPN(w http.ResponseWriter, r *http.Request) {
