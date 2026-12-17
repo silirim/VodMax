@@ -18,8 +18,8 @@ android {
         applicationId "app.vodmax.client"
         minSdk 24
         targetSdk 35
-        versionCode 53
-        versionName "0.6.23"
+        versionCode 54
+        versionName "0.6.24"
     }
 
     buildFeatures { buildConfig true }
