@@ -464,7 +464,19 @@ func (s *Store) copyBeforeMigrating(ctx context.Context, version int) error {
 		return err
 	}
 	name := filepath.Join(dir, fmt.Sprintf("vodmax-schema%d-%s.db", version, time.Now().Format("20060102-150405")))
-	if _, err := s.w.ExecContext(ctx, `VACUUM INTO ?`, name); err != nil {
+	// Under another name until it is whole: a copy cut short (the app closed
+	// meanwhile) must not look like a good one, nor push one out below.
+	partial := filepath.Join(dir, "partial.tmp")
+	discard := func() {
+		os.Remove(partial)
+		os.Remove(partial + "-journal")
+	}
+	discard() // VACUUM INTO refuses a file with something in it
+	if _, err := s.w.ExecContext(ctx, `VACUUM INTO ?`, partial); err != nil {
+		discard()
+		return err
+	}
+	if err := os.Rename(partial, name); err != nil {
 		return err
 	}
 	old, _ := filepath.Glob(filepath.Join(dir, "vodmax-schema*.db"))

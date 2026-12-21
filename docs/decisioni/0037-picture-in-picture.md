@@ -18,6 +18,10 @@ partita o un film mentre si risponde a un messaggio.
   video.
 - Solo telefoni e tablet, da Android 8: sui televisori Home continua a
   mettere in pausa come prima.
+- La TV in diretta (e Multiview) senza finestra piccola, con l'app in
+  secondo piano, si ferma e libera la connessione dell'abbonamento; al
+  ritorno riapre il canale. Un canale messo in pausa resta com'è, con il
+  suo buffer.
 - Un nuovo titolo avviato dall'app sostituisce quello nella finestra, dopo
   averne salvato la posizione.
 - A fine episodio la finestra aspetta: il prossimo parte riaprendola.

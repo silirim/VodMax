@@ -342,5 +342,8 @@
   "Dropbox non ha dato il file: controlla che sia condiviso con chiunque abbia il link": "Dropbox nie wydał pliku: sprawdź, czy jest udostępniony każdemu, kto ma link",
   "Google Drive non ha dato il file: controlla che sia condiviso con chiunque abbia il link": "Dysk Google nie wydał pliku: sprawdź, czy jest udostępniony każdemu, kto ma link",
   "VPN non collegata": "VPN nie jest połączony",
-  "indirizzo pubblico non letto: risposta inattesa": "nie odczytano adresu publicznego: nieoczekiwana odpowiedź"
+  "indirizzo pubblico non letto: risposta inattesa": "nie odczytano adresu publicznego: nieoczekiwana odpowiedź",
+  "fuori dalla fascia oraria": "poza wybranymi godzinami",
+  "l'abbonamento di questo download è stato eliminato": "subskrypcja tego pobierania została usunięta",
+  "password del backup non leggibile": "nie można odczytać hasła kopii zapasowej"
 }

@@ -342,5 +342,8 @@
   "Dropbox non ha dato il file: controlla che sia condiviso con chiunque abbia il link": "Dropbox did not give the file: check that it is shared with anyone with the link",
   "Google Drive non ha dato il file: controlla che sia condiviso con chiunque abbia il link": "Google Drive did not give the file: check that it is shared with anyone with the link",
   "VPN non collegata": "VPN not connected",
-  "indirizzo pubblico non letto: risposta inattesa": "public address not read: unexpected answer"
+  "indirizzo pubblico non letto: risposta inattesa": "public address not read: unexpected answer",
+  "fuori dalla fascia oraria": "outside the time window",
+  "l'abbonamento di questo download è stato eliminato": "the subscription of this download was deleted",
+  "password del backup non leggibile": "unreadable backup password"
 }

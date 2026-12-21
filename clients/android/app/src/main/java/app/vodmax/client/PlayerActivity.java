@@ -40,6 +40,7 @@ import androidx.media3.common.Timeline;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.common.util.Util;
 import androidx.media3.datasource.DefaultHttpDataSource;
+import androidx.media3.exoplayer.ExoPlaybackException;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.exoplayer.source.ForwardingTimeline;
@@ -336,10 +337,7 @@ public class PlayerActivity extends Activity {
 
             @Override
             public void onPlayerError(PlaybackException e) {
-                // The decoder can't take the picture (a 1440p/4K file on a 1080p stick): say so in words.
-                boolean tooBig = e.errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED
-                        || e.errorCode == PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES;
-                error = tooBig ? getString(R.string.player_too_big) : e.getErrorCodeName() + ": " + e.getMessage();
+                error = tooBig(e) ? getString(R.string.player_too_big) : e.getErrorCodeName() + ": " + e.getMessage();
                 finishWithResult();
             }
 
@@ -682,6 +680,23 @@ public class PlayerActivity extends Activity {
             d.setSystemUiVisibility(on ? View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
                 | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY : 0);
         }
+    }
+
+    /**
+     * The decoder can't take a picture this big (a 1440p/4K file on a 1080p
+     * stick). The same errors come from audio, a profile or codec the device
+     * lacks and a decoder still busy: those keep their own message.
+     */
+    @OptIn(markerClass = UnstableApi.class)
+    private static boolean tooBig(PlaybackException e) {
+        if (e.errorCode != PlaybackException.ERROR_CODE_DECODER_INIT_FAILED
+                && e.errorCode != PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES) return false;
+        if (!(e instanceof ExoPlaybackException)) return false;
+        ExoPlaybackException x = (ExoPlaybackException) e;
+        // Sizes are -1 for audio. A 1080p picture may be coded as 1088 lines.
+        return x.type == ExoPlaybackException.TYPE_RENDERER && x.rendererFormat != null
+            && x.rendererFormatSupport == C.FORMAT_EXCEEDS_CAPABILITIES
+            && (x.rendererFormat.width > 1920 || x.rendererFormat.height > 1088);
     }
 
     /** A TV (Android TV, Google TV, Fire TV): always landscape, no rotation to offer. */

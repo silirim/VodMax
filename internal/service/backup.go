@@ -234,6 +234,9 @@ func (s *Service) RestoreBackup(ctx context.Context, data []byte, password strin
 	if err != nil {
 		return err
 	}
+	s.cu.mu.Lock()
+	clear(s.cu.zone) // the ids are other subscriptions now
+	s.cu.mu.Unlock()
 	for k, v := range b.Secrets {
 		if sealedSetting(k) {
 			if err := s.setSecretSetting(ctx, k, v); err != nil {

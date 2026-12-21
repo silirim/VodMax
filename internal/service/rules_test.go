@@ -37,6 +37,13 @@ func TestRuleMatching(t *testing.T) {
 		{onF1, "GP Messico: Qualifiche", "sky sport 1", false},
 		{onF1, "Inside the Team", "sky sport f1", false},
 		{store.RuleSpec{Any: []string{"qualifiche"}, None: []string{"sport"}, Channel: "sky sport f1"}, "Qualifiche", "sky sport f1", true}, // "none" reads the title only
+		// Every script, not only Latin.
+		{store.RuleSpec{All: []string{"Спартак"}}, "Футбол: «Спартак» — «Зенит»", "", true},
+		{store.RuleSpec{All: []string{"Спартак"}}, "Футбол: «Динамо» — «Зенит»", "", false},
+		{store.RuleSpec{All: []string{"фильм"}}, "Лучшие фильмы", "", true}, // plural
+		{store.RuleSpec{All: []string{"фильм"}}, "Фильмография", "", false},
+		{store.RuleSpec{All: []string{"ΟΛΥΜΠΙΑΚΟΣ"}}, "Ολυμπιακός - ΑΕΚ", "", true},
+		{store.RuleSpec{All: []string{"الهلال"}}, "الهلال - النصر", "", true},
 	}
 	for _, c := range cases {
 		if got := ruleMatches(c.spec, store.Programme{Title: c.title}, c.group); got != c.want {

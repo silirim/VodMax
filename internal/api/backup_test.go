@@ -84,6 +84,37 @@ func TestBackupRestoreOnNewInstallation(t *testing.T) {
 	}
 }
 
+// The page sends the password percent-encoded: a header cannot carry every
+// character. Scripts keep the plain header.
+func TestRestorePasswordAnyCharacter(t *testing.T) {
+	e := setup(t, true)
+	const password = "città€ 100%41"
+	code, file := e.do(t, "POST", "/api/v1/backup", map[string]string{"password": password}, true)
+	if code != 200 {
+		t.Fatalf("backup: %d %s", code, file)
+	}
+	send := func(encoded string) int {
+		req, _ := http.NewRequest("POST", e.srv.URL+"/api/v1/restore", bytes.NewReader(file))
+		req.Header.Set("Authorization", "Bearer "+token)
+		req.Header.Set("X-Backup-Password-Encoded", encoded)
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		return resp.StatusCode
+	}
+	if code := send("citt%"); code != 400 {
+		t.Fatalf("broken encoding: %d", code)
+	}
+	if code := send("citt%C3%A0%E2%82%AC%20100%2541"); code != 204 { // encodeURIComponent
+		t.Fatalf("encoded: %d", code)
+	}
+	if code, body := restore(t, e, file, password); code != 204 {
+		t.Fatalf("plain: %d %s", code, body)
+	}
+}
+
 func TestAutomaticBackups(t *testing.T) {
 	e, _ := tvSetup(t)
 	if _, body := e.do(t, "GET", "/api/v1/backups", nil, true); string(bytes.TrimSpace(body)) != "[]" {

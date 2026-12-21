@@ -37,6 +37,7 @@ final class LocalServer {
     /** Starts the server if it is not running; waits for it. Returns the admin token. */
     static synchronized String start(Context context) throws Exception {
         File data = new File(context.getFilesDir(), "server");
+        File log = new File(context.getFilesDir(), "server.log");
         // Only the process started here is trusted: anything else answering
         // on the port (another app) would be handed the admin token.
         if (process == null || exited(process)) {
@@ -52,37 +53,40 @@ final class LocalServer {
             pb.environment().put("TMPDIR", context.getCacheDir().getAbsolutePath());
             pb.redirectErrorStream(true);
             process = pb.start();
-            File log = new File(context.getFilesDir(), "server.log");
-            Process p = process;
+            Process started = process;
             new Thread(() -> {
-                copyLog(p.getInputStream(), log); // until the process closes its output
+                copyLog(started.getInputStream(), log); // until the process closes its output
                 try {
-                    p.waitFor();
+                    started.waitFor();
                 } catch (InterruptedException e) {
                     return;
                 }
                 Runnable r = null;
                 synchronized (LocalServer.class) {
-                    if (watched == p) {
+                    if (watched == started) {
                         watched = null;
                         r = onExit;
                     }
                 }
                 if (r != null) r.run();
             }).start();
-            long until = System.currentTimeMillis() + 30000;
-            while (!running()) {
-                if (exited(p)) {
-                    Thread.sleep(300); // the log thread copies the last lines
-                    throw new Exception(context.getString(R.string.local_exited, p.exitValue()) + lastLine(log));
-                }
-                if (System.currentTimeMillis() > until) throw new Exception(context.getString(R.string.local_no_answer));
-                Thread.sleep(300);
-            }
-            // Something answers, but our process has gone: someone else's port.
-            if (exited(p)) throw new Exception(context.getString(R.string.local_port_busy));
-            watched = p;
         }
+        // Also for a process started by an earlier call that gave up. After
+        // an app update the server copies and migrates its database before
+        // it answers: minutes, with a big catalogue on slow storage.
+        Process p = process;
+        long until = System.currentTimeMillis() + 10 * 60_000;
+        while (!running()) {
+            if (exited(p)) {
+                Thread.sleep(300); // the log thread copies the last lines
+                throw new Exception(context.getString(R.string.local_exited, p.exitValue()) + lastLine(log));
+            }
+            if (System.currentTimeMillis() > until) throw new Exception(context.getString(R.string.local_no_answer));
+            Thread.sleep(300);
+        }
+        // Something answers, but our process has gone: someone else's port.
+        if (exited(p)) throw new Exception(context.getString(R.string.local_port_busy));
+        watched = p;
         try (InputStream in = new FileInputStream(new File(data, "admin.token"))) {
             return new String(readAll(in), StandardCharsets.UTF_8).trim();
         }

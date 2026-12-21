@@ -38,5 +38,5 @@
     <string name="copy_network">Warten auf das Netzwerk</string>
     <string name="copy_folder">Ordner nicht erreichbar: Steck den USB-Stick wieder ein oder wähle den Ordner erneut</string>
     <string name="copy_app_folder">Auf dieser Box werden kopierte Dateien gelöscht, wenn du VodMax deinstallierst</string>
-    <string name="player_too_big">dieses Gerät kann diese Version nicht abspielen (Auflösung zu hoch): wähle unter Weitere Versionen eine HD-Version</string>
+    <string name="player_too_big">dieses Gerät kann diese Version nicht abspielen (Auflösung zu hoch): wenn der Titel Weitere Versionen hat, wähle eine HD-Version</string>
 </resources>

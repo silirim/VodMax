@@ -3,6 +3,7 @@ package service
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"math/rand"
@@ -11,6 +12,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 // A browser reads two far apart regions of a file at once (audio and
@@ -109,4 +111,45 @@ func appendInt(b []byte, n int64) []byte {
 		b = appendInt(b, n/10)
 	}
 	return append(b, byte('0'+n%10))
+}
+
+// A film replaced by the next one while the browser still reads it: its
+// reader ends, instead of asking for ever for chunks that are gone.
+func TestRangeCacheCloseEndsReaders(t *testing.T) {
+	const size = 1 << 20
+	c := newRangeCache(t.TempDir(),
+		func() (context.Context, func(), error) { return context.Background(), func() {}, nil },
+		func(ctx context.Context, from int64) (io.ReadCloser, int64, error) {
+			return io.NopCloser(bytes.NewReader(make([]byte, size-from))), size, nil
+		})
+	c.chunk, c.ahead = 64<<10, 4
+	pr, pw := io.Pipe()
+	done := make(chan error, 1)
+	go func() { done <- c.WriteRange(context.Background(), pw, 0, size-1) }()
+	io.ReadFull(pr, make([]byte, 1000))
+	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+		c.mu.Lock()
+		_, ahead := c.have[1]
+		c.mu.Unlock()
+		if ahead {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("nothing read ahead")
+		}
+	}
+	c.Close()
+	go io.Copy(io.Discard, pr)
+	select {
+	case err := <-done:
+		if !errors.Is(err, ErrSession) {
+			t.Fatalf("got %v", err)
+		}
+	case <-time.After(3 * time.Second):
+		pr.Close()
+		c.mu.Lock()
+		clear(c.have) // ends the loop of a failing run
+		c.mu.Unlock()
+		t.Fatal("still reading a closed film")
+	}
 }

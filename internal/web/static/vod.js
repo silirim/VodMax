@@ -54,6 +54,7 @@
     const right = item.quality === 4 || (!item.rating && q) ? el("span", { className: "badge hd right" }, q)
       : item.rating ? el("span", { className: "badge rating right" }, rating(item.rating)) : null;
     if (fresh || right) card.append(el("span", { className: "card-badges" }, fresh ? el("span", { className: "badge new" }, t("Nuovo")) : null, right));
+    card.dataset.item = item.id;
     card.onclick = () => openDetail(item);
     card.hero = { ...heroFromItem(item), eyebrow: state.view === "movie" ? t("Film") : state.view === "series" ? t("Serie") : "" };
     return card;
@@ -128,6 +129,7 @@
     // Typing in the search box: the results change under it, the focus
     // stays there (on TVs moving it closes the on-screen keyboard).
     const typing = document.activeElement === $("search");
+    state.homeStale = false;
     setTabs();
     $("search").placeholder = state.view === "tv" ? t("Cerca un canale (nome o numero)") : t("Cerca film e serie");
     store.set("vodView", state.view);
@@ -149,6 +151,19 @@
     heroTop();
     // The folders: the one just left, else the first.
     if (!typing || document.activeElement !== $("search")) focusFirst(main.querySelector(".folders .active") || main.querySelector(".folders") || main);
+  }
+
+  // Home again after watching from it: its cards hold the position they were
+  // drawn with, and would start from there. The focus goes back to the card
+  // of the same title.
+  function redrawHome(from) {
+    const { item, continue: cont } = (from && from.dataset) || {};
+    const done = render(), my = renderSeq;
+    done.then(() => {
+      if (my !== renderSeq || state.play || state.detail) return;
+      const card = cont ? $("content").querySelector('[data-continue="' + cont + '"]') : item ? $("content").querySelector('[data-item="' + item + '"]') : null;
+      if (card) card.focus();
+    });
   }
 
   // While a page loads: grey shapes with the radii of what is coming.
@@ -753,7 +768,19 @@
     if (oldMore) oldMore.remove();
     if (page.next) {
       const more = el("button", { className: "button more focusable" }, t("Altri titoli"));
-      more.onclick = async () => { more.remove(); const n = grid.children.length; await renderGrid(main, kind, page.next, grid, free); focusFirst(grid.children[n]); };
+      // The button stays until the answer (renderGrid removes it): after an
+      // error it is there to try again, with the focus still on it.
+      let busy = false;
+      more.onclick = async () => {
+        if (busy) return;
+        busy = true;
+        const n = grid.children.length;
+        try {
+          await renderGrid(main, kind, page.next, grid, free);
+          focusFirst(grid.children[n]);
+        } catch (e) { flash(e.message); }
+        busy = false;
+      };
       main.append(more);
     }
   }
@@ -1049,13 +1076,16 @@
     const section = el("select", { className: "focusable" }, el("option", { value: "" }, t("Tutti i canali")), el("option", { value: "sport" }, t("Solo Sport")), el("option", { value: "tv" }, t("Solo TV")));
     section.value = existing ? existing.spec.section || "" : "";
     const channel = el("select", { className: "focusable" }, el("option", { value: "0" }, t("Qualsiasi canale")));
+    // The rule's own channel, by its key: it may be hidden or gone from the
+    // list below, and saving must not widen the rule to every channel.
+    const kept = existing ? existing.spec.channel || "" : "";
+    if (kept) {
+      channel.append(el("option", { value: "keep" }, existing.channel_name || kept));
+      channel.value = "keep";
+    }
     if (!channelsCache) channelsCache = api("GET", "/api/v1/tv/channels");
     channelsCache.then((list) => {
       channel.append(...list.map((c) => el("option", { value: c.id }, c.number + " " + c.name)));
-      if (existing && existing.channel_name) {
-        const o = [...channel.options].find((o) => o.textContent.endsWith(" " + existing.channel_name));
-        if (o) channel.value = o.value;
-      }
     }).catch(() => {});
     const liveOnly = el("input", { className: "focusable", type: "checkbox", checked: !!(existing && existing.spec.live_only) });
     const keep = el("input", { className: "focusable", type: "number", min: 0, value: existing ? existing.keep || "" : "", placeholder: t("tutte") });
@@ -1063,7 +1093,7 @@
     // Without words, the name is what to look for ("Formula 1").
     const allWords = () => words(all.value).length ? words(all.value) : words(name.value.replace(/,/g, " "));
     const read = () => ({ name: name.value || "Anteprima", all: allWords(), any: words(any.value), none: words(none.value),
-      section: section.value, live_only: liveOnly.checked, channel_id: Number(channel.value), keep: Number(keep.value) || 0, enabled: existing ? existing.enabled : true });
+      section: section.value, live_only: liveOnly.checked, channel_id: Number(channel.value) || 0, channel: channel.value === "keep" ? kept : "", keep: Number(keep.value) || 0, enabled: existing ? existing.enabled : true });
     let timer;
     const refresh = () => {
       clearTimeout(timer);
@@ -1460,6 +1490,7 @@
   async function openDetail(item) {
     // Back returns to what opened it (the card in a long grid, a pick).
     if (!state.detail) state.detailFrom = document.activeElement;
+    if (state.detail !== item) playSeq++; // a start still being prepared was for another title
     state.detail = item;
     $("detail-title").textContent = item.display_title;
     $("detail-meta").replaceChildren(...detailMeta(item));
@@ -1596,8 +1627,10 @@
     $("detail").hidden = true;
     document.body.classList.remove("with-detail"); // the page below is hidden until then, and hidden things take no focus
     state.detail = null;
+    playSeq++;
     const from = state.detailFrom;
     state.detailFrom = null;
+    if (state.homeStale && state.view === "home" && !state.query) { redrawHome(from); return; }
     if (from && document.body.contains(from) && from.offsetParent !== null) {
       from.focus({ preventScroll: true });
       from.scrollIntoView({ block: "nearest" });
@@ -1608,7 +1641,12 @@
   const video = $("video");
   let saveTimer, idleTimer;
 
+  // Every start has a number, as in tv.js: preparing a session can take
+  // seconds, and an answer that arrives after Back or after another title
+  // was chosen is dropped instead of opening the player.
+  let playSeq = 0;
   async function play(media, id, title, startAt, mode, keep) {
+    const my = ++playSeq;
     diagCount = 0;
     if (!state.play) state.playFrom = document.activeElement;
     let sess, forced = false;
@@ -1623,16 +1661,18 @@
         // The only connection is busy on another device (409): asked
         // first, then taken over, once.
         : await vodSession(ask).catch((e) => {
-          if (e.status !== 409 || !confirm(t("La connessione dell'abbonamento è in uso su un altro dispositivo. Prendere il controllo?"))) throw e;
+          if (my !== playSeq || e.status !== 409 || !confirm(t("La connessione dell'abbonamento è in uso su un altro dispositivo. Prendere il controllo?"))) throw e;
           forced = true;
           return vodSession({ ...ask, force: true });
         });
     } catch (e) {
+      if (my !== playSeq) return;
       flash(e.message);
       // The next episode did not start: its card goes, the error stays read.
       if (state.play) { state.play.nextCancelled = true; state.play.nextStarted = false; updateEpisodeExtras(); }
       return;
     }
+    if (my !== playSeq) return;
     if (native) {
       // Taken over: the player's file takes the connection too (a direct
       // file has no query of its own).
@@ -1711,7 +1751,7 @@
     if ((c.media === "movie" || c.media === "episode") && total > 0 && position > 5 && r.position > 0) {
       api("PUT", "/api/v1/progress/" + c.media + "/" + c.id, { position: Math.floor(position), duration: Math.floor(total) })
         .then(() => {
-          if (state.detail && !$("detail").hidden) openDetail(state.detail); // the new position on the page
+          if (state.detail && !$("detail").hidden) { state.homeStale = true; openDetail(state.detail); } // the new position on the page
           else if (state.view === "home") render();
         }).catch(() => {});
     }
@@ -1719,7 +1759,14 @@
     // player stopped (apps before 0.6.7 do not say it ended: live TV).
     if (c.media === "catchup" && r.ended && goOnCatchup(c, (c.offset || 0) + r.position,
       (at) => playNative({ ...c, startAt: at, sess: { ...c.sess, duration: c.duration } }))) return;
-    if (c.media === "catchup" && state.catchupBack) location.href = state.catchupBack;
+    if (c.media === "catchup" && state.catchupBack) {
+      // An error is read first (as long as flash shows it), unless something
+      // else was started meanwhile.
+      const my = playSeq;
+      if (r.error) setTimeout(() => { if (my === playSeq) location.href = state.catchupBack; }, 4000);
+      else location.href = state.catchupBack;
+      return;
+    }
     if (c.media === "episode" && c.sess.series_id) {
       // The same care as in the browser (guessMarker): two episodes agree.
       const p = { sess: c.sess, id: c.id };
@@ -1745,6 +1792,7 @@
       (document.activeElement || document.body).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
       return true;
     }
+    playSeq++; // a start still being prepared does not open the player
     if (state.view !== "home") { state.view = "home"; render(); return true; }
     return false;
   };
@@ -1992,7 +2040,9 @@
     // Find out why: a busy connection answers 409, one held by a recording 423.
     const status = await fetch(p.sess.url + (p.sess.mode === "remux" ? "?t=0" : ""), { headers: { Range: "bytes=0-0" } })
       .then((r) => { r.body && r.body.cancel(); return r.status; }).catch(() => 0);
-    if (state.play !== p) return; // closed meanwhile
+    // Closed meanwhile, or its next episode is being prepared (which takes
+    // the connection from this one).
+    if (state.play !== p || p.nextStarted) return;
     const at = p.sess.mode === "direct" && !p.loaded ? p.startAt : position();
     if (status === 423) {
       flash(t("Tutte le connessioni dell'abbonamento sono occupate da una registrazione in corso"));
@@ -2176,12 +2226,16 @@
 
   function saveProgress() {
     const p = state.play;
-    if (!p || p.recording || p.media === "catchup" || !duration()) return Promise.resolve();
+    // A direct file before its metadata: the clock says 0, nothing was
+    // watched, and saving would lose the position to resume from.
+    if (!p || p.recording || p.media === "catchup" || (p.sess.mode === "direct" && !p.loaded) || !duration()) return Promise.resolve();
     return api("PUT", "/api/v1/progress/" + p.media + "/" + p.id, { position: Math.floor(position()), duration: Math.floor(duration()) })
       .catch(() => {});
   }
 
   function stopPlayback(save) {
+    if (save) playSeq++; // the next episode still being prepared does not start
+    const watched = Boolean(state.play) && ["movie", "episode"].includes(state.play.media);
     const saved = save ? saveProgress() : Promise.resolve();
     // An archive opened from the TV or the guide: closing goes back there.
     if (save && state.play && state.play.media === "catchup" && state.catchupBack) {
@@ -2212,7 +2266,9 @@
       const from = state.playFrom;
       saved.then(() => {
         if (state.play) return;
+        if (watched) state.homeStale = true;
         if (state.detail && !$("detail").hidden) openDetail(state.detail);
+        else if (watched && state.view === "home" && !state.query) redrawHome(from);
         else if (from && document.body.contains(from)) from.focus();
         else focusFirst($("content"));
       });
@@ -2265,13 +2321,16 @@
   // edge, and can be moved in up to what has been recorded so far: the
   // server reopens the stream from the chosen second (?t=).
   async function playRecording(r) {
+    const my = ++playSeq;
+    if (!state.play) state.playFrom = document.activeElement; // before choose(), whose panel takes the focus
     let from = 0;
     if (r.status === "recording") {
       from = await choose(t("Registrazione in corso"), [[0, t("Dall'inizio"), "undo-2"], ["live", t("In diretta"), "radio"]]);
       if (from === null) return;
     }
     let url, breaks, recorded, ts, length;
-    try { ({ url, commercials: breaks, recorded, ts, duration: length } = await api("POST", "/api/v1/recordings/" + r.id + "/ticket")); } catch (e) { flash(e.message); return; }
+    try { ({ url, commercials: breaks, recorded, ts, duration: length } = await api("POST", "/api/v1/recordings/" + r.id + "/ticket")); } catch (e) { if (my === playSeq) flash(e.message); return; }
+    if (my !== playSeq) return;
     const growing = typeof recorded === "number";
     if (!growing) from = 0; // finished in the meantime: a normal file
     // MPEG-TS (in progress, or left so when the conversion to MP4 failed):
@@ -2386,13 +2445,15 @@
   }
 
   // ---- Remote control navigation ----
+  // A disabled button takes no focus: chosen, it would stop the arrows there.
+  const reachable = (e) => e.offsetParent !== null && (!e.disabled || e === document.activeElement);
   function focusables(root = document) {
     const layer = $("picker") || (!$("player").hidden ? $("player") : !$("detail").hidden ? $("detail") : document);
-    return [...(root === document ? layer : root).querySelectorAll(".focusable")].filter((e) => e.offsetParent !== null);
+    return [...(root === document ? layer : root).querySelectorAll(".focusable")].filter(reachable);
   }
 
   function focusFirst(root) {
-    const list = root ? [...root.querySelectorAll(".focusable")].filter((e) => e.offsetParent !== null) : [];
+    const list = root ? [...root.querySelectorAll(".focusable")].filter(reachable) : [];
     const target = root && root.classList && root.classList.contains("focusable") ? root : list[0];
     if (target) target.focus({ preventScroll: false });
   }
@@ -2523,6 +2584,7 @@
     if (key.startsWith("Arrow")) { moveFocus(key); e.preventDefault(); return; }
     if (key === "OK" && typing) { $("search").blur(); focusFirst($("content")); e.preventDefault(); return; }
     if (key === "Back" || (key === "Backspace" && !typing)) {
+      playSeq++; // also a start still being prepared from a page's own card
       if (!$("detail").hidden) closeDetail();
       else if (state.query) { state.query = ""; $("search").value = ""; render(); }
       else if (openFolder(state.view)) closeFolder(KIND[state.view]); // Cartelle: back to the folders
@@ -2559,7 +2621,7 @@
   for (const tab of document.querySelectorAll(".tab[data-view]")) {
     tab.onclick = () => { state.view = tab.dataset.view; state.query = ""; $("search").value = ""; closeDetailSilently(); render(); };
   }
-  function closeDetailSilently() { $("detail").hidden = true; state.detail = null; state.detailFrom = null; }
+  function closeDetailSilently() { playSeq++; $("detail").hidden = true; state.detail = null; state.detailFrom = null; }
 
   let searchTimer;
   $("search").addEventListener("input", () => {

@@ -29,11 +29,32 @@ func TestParseName(t *testing.T) {
 		{"Blade Runner 2049 (2017)", "Blade Runner 2049", 2017, 2},
 		{"1917", "1917", 0, 2},
 		{"Amélie", "Amélie", 0, 2},
+		{"Charlotte's Web (2006)", "Charlotte's Web", 2006, 2},
+		{"Unfriended - Dark Web (2018) 1080p WEB-DL", "Unfriended - Dark Web", 2018, 3},
 		{"Dune Part Two 2024 ITA ENG 2160p WEB-DL", "Dune Part Two", 2024, 4},
 	} {
 		title, year, q := ParseName(c.in)
 		if title != c.title || year != c.year || q != c.q {
 			t.Errorf("%q → %q %d %d, atteso %q %d %d", c.in, title, year, q, c.title, c.year, c.q)
+		}
+	}
+}
+
+// The folder the person chose is read whatever its name, and when it is a
+// link; the filters are for what is inside.
+func TestScanChosenFolder(t *testing.T) {
+	base := t.TempDir()
+	write(t, base, "Shorts/Heat (1995).mkv", "x")
+	write(t, base, "Shorts/Extras/Making of.mkv", "x")
+	write(t, base, "serie/Extras/S01E01.mkv", "x")
+	if err := os.Symlink(filepath.Join(base, "Shorts"), filepath.Join(base, "link")); err != nil {
+		t.Skip(err)
+	}
+	for _, c := range [][2]string{{"Shorts", Movies}, {"link", Movies}, {"serie", Series}} {
+		if res, err := Scan(filepath.Join(base, c[0]), c[1]); err != nil || len(res.Items) != 1 {
+			t.Errorf("%s: %+v %v", c[0], res, err)
+		} else if c[1] == Movies && res.Items[0].SourceID != "Heat (1995).mkv" {
+			t.Errorf("%s: %q", c[0], res.Items[0].SourceID)
 		}
 	}
 }

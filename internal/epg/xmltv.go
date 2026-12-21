@@ -53,7 +53,7 @@ type Options struct {
 func charsetReader(charset string, input io.Reader) (io.Reader, error) {
 	name := alnum(charset)
 	switch {
-	case name == "utf8" || name == "usascii" || name == "ascii":
+	case isUTF8(name):
 		return input, nil
 	case name == "latin1":
 		name = "iso88591"
@@ -67,6 +67,8 @@ func charsetReader(charset string, input io.Reader) (io.Reader, error) {
 	}
 	return nil, fmt.Errorf("codifica %q non supportata", charset)
 }
+
+func isUTF8(name string) bool { return name == "utf8" || name == "usascii" || name == "ascii" }
 
 // alnum lowers s to its letters and digits: "ISO 8859-1" → "iso88591".
 func alnum(s string) string {
@@ -84,7 +86,7 @@ func alnum(s string) string {
 // Parse streams an XMLTV document. Channel ids are lower-cased.
 func Parse(r io.Reader, opts Options) (*Guide, error) {
 	keep := opts.Keep
-	dec := xml.NewDecoder(r)
+	dec := xml.NewDecoder(newCleaner(r))
 	dec.Strict = false
 	dec.CharsetReader = charsetReader
 	g := &Guide{}

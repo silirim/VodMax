@@ -61,6 +61,10 @@ type recorderState struct {
 	stall   time.Duration   // no data for this long: reconnect (0: recordStall)
 	// converting: finished recordings being turned into MP4.
 	converting map[int64]bool
+	// sched is held while due recordings are started, and by deletions: two
+	// runs at once (the ticker, a request, a rule) would start the same
+	// recording twice. Taken before mu and files.
+	sched sync.Mutex
 	// files serialises the switch to the MP4 with deletions, so that
 	// neither leaves a file without its recording.
 	files sync.Mutex
@@ -194,6 +198,8 @@ func (s *Service) scheduleDue(ctx context.Context) {
 	if !started {
 		return // recorder not running (tests, tools)
 	}
+	s.rec.sched.Lock()
+	defer s.rec.sched.Unlock()
 	due, err := s.st.DueRecordings(ctx, time.Now())
 	if err != nil {
 		return
@@ -841,6 +847,9 @@ func (s *Service) DeleteRecording(ctx context.Context, id int64) error {
 	if err != nil {
 		return err
 	}
+	// Until the row is gone: a scheduled one must not start meanwhile.
+	s.rec.sched.Lock()
+	defer s.rec.sched.Unlock()
 	s.rec.mu.Lock()
 	a := s.rec.running[id]
 	s.rec.mu.Unlock()

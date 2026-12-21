@@ -75,7 +75,7 @@ func (s *Service) VPNPublicIP(ctx context.Context, id int64) (ip, country string
 	if err != nil {
 		return "", "", err
 	}
-	client := &http.Client{Transport: &http.Transport{DialContext: t.DialContext}}
+	client := &http.Client{Transport: &http.Transport{DialContext: t.DialContext, DisableKeepAlives: true}}
 	resp, err := client.Do(req)
 	if err != nil {
 		return "", "", fmt.Errorf("indirizzo pubblico non letto: %w", err)

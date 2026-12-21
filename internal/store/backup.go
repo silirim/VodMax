@@ -4,8 +4,10 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"time"
 )
 
@@ -341,6 +343,27 @@ type pendingRestore struct {
 	Progress []BackupProgress `json:"progress"`
 }
 
+// dropPending forgets what is pending for a deleted subscription.
+func dropPending(ctx context.Context, tx *sql.Tx, subID int64) error {
+	var raw string
+	err := tx.QueryRowContext(ctx, `SELECT value FROM setting WHERE key = ?`, pendingKey).Scan(&raw)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	var p pendingRestore
+	if err := json.Unmarshal([]byte(raw), &p); err != nil {
+		return err
+	}
+	p.Hidden = slices.DeleteFunc(p.Hidden, func(h BackupItemRef) bool { return h.SubscriptionID == subID })
+	p.Progress = slices.DeleteFunc(p.Progress, func(pr BackupProgress) bool { return pr.Item.SubscriptionID == subID })
+	left, _ := json.Marshal(p)
+	_, err = tx.ExecContext(ctx, `UPDATE setting SET value = ? WHERE key = ?`, string(left), pendingKey)
+	return err
+}
+
 // ImportBackup replaces the user's data with the backup's; the catalog is
 // emptied and must be synchronised again. seal encrypts the secrets for
 // this server. recFile returns the path of a file of the recordings
@@ -375,6 +398,7 @@ func (s *Store) ImportBackup(ctx context.Context, b *Backup, sealVPN, sealSub fu
 		`DELETE FROM progress`, `DELETE FROM continue_hidden`, `DELETE FROM favorite`, `DELETE FROM recording`, `DELETE FROM setting`,
 		`DELETE FROM epg_programme`, `DELETE FROM epg_channel`, `DELETE FROM guide_source`, `DELETE FROM recording_rule`,
 		`DELETE FROM subscription`, `DELETE FROM vpn`, // cascades to the catalog
+		`DELETE FROM meta_cache WHERE key GLOB 'p:*'`, // provider details, by item id
 	} {
 		if _, err := tx.ExecContext(ctx, q); err != nil {
 			return err
@@ -515,7 +539,17 @@ func (s *Store) ImportBackup(ctx context.Context, b *Backup, sealVPN, sealSub fu
 			return err
 		}
 	}
-	pending, _ := json.Marshal(pendingRestore{Hidden: b.Hidden, Progress: b.Progress})
+	p := pendingRestore{Hidden: b.Hidden, Progress: b.Progress}
+	// What was still pending when the copy was made, after the copy's own
+	// rows: the first progress of a title wins.
+	if raw, ok := b.Settings[pendingKey]; ok {
+		var old pendingRestore
+		if json.Unmarshal([]byte(raw), &old) == nil {
+			p.Hidden = append(p.Hidden, old.Hidden...)
+			p.Progress = append(p.Progress, old.Progress...)
+		}
+	}
+	pending, _ := json.Marshal(p)
 	if _, err := tx.ExecContext(ctx, `INSERT INTO setting (key, value) VALUES (?, ?)`, pendingKey, string(pending)); err != nil {
 		return err
 	}

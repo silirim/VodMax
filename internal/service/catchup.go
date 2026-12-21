@@ -52,6 +52,14 @@ func (s *Service) serverZone(ctx context.Context, subID int64, c *xtream.Client)
 	return loc, nil
 }
 
+// forgetZone drops the time zone kept for a subscription that changed or
+// was deleted (its id can be given to a new one).
+func (s *Service) forgetZone(subID int64) {
+	s.cu.mu.Lock()
+	delete(s.cu.zone, subID)
+	s.cu.mu.Unlock()
+}
+
 // NewCatchupSession prepares the archive of a channel between start and
 // stop (a guide programme, or "from the start" of the one on air).
 func (s *Service) NewCatchupSession(ctx context.Context, channelID int64, start, stop time.Time, viewer, title string) (PlaybackSession, error) {

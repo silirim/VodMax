@@ -54,6 +54,11 @@ func main() {
 		return
 	}
 	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
+	if *device {
+		if err := setZone(os.Getenv("TZ")); err != nil {
+			log.Warn("fuso orario sconosciuto: orari in UTC", "err", err)
+		}
+	}
 	if *downloads == "" {
 		*downloads = filepath.Join(*data, "downloads")
 	}
@@ -64,6 +69,21 @@ func main() {
 		log.Error("avvio fallito", "err", err)
 		os.Exit(1)
 	}
+}
+
+// setZone makes name the local time zone. On Android Go ignores TZ and takes
+// UTC as local time: the nightly sync and the evening would be hours off.
+// To be called before anything else runs.
+func setZone(name string) error {
+	if name == "" {
+		return nil
+	}
+	loc, err := time.LoadLocation(name)
+	if err != nil {
+		return err
+	}
+	time.Local = loc
+	return nil
 }
 
 func run(data, listen, recordings, downloads, ffmpeg, ffprobe string, device bool, log *slog.Logger) error {

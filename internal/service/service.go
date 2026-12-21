@@ -536,8 +536,12 @@ func (s *Service) UpdateSubscription(ctx context.Context, id int64, p Subscripti
 	}
 	rawSecret, _ := json.Marshal(sec)
 	secret = s.box.Seal(rawSecret, subOwner(id))
-	if err := s.st.UpdateSubscription(ctx, id, p.Name, kind, p.VPNID, settings, secret); err != nil || !dropFile {
+	if err := s.st.UpdateSubscription(ctx, id, p.Name, kind, p.VPNID, settings, secret); err != nil {
 		return err
+	}
+	s.forgetZone(id) // the server may be another one now
+	if !dropFile {
+		return nil
 	}
 	return s.st.SetPlaylistFile(ctx, id, nil)
 }
@@ -651,6 +655,9 @@ func (s *Service) DeleteSubscription(ctx context.Context, id int64) error {
 	if err := s.st.DeleteSubscription(ctx, id); err != nil {
 		return err
 	}
+	s.forgetZone(id)
+	s.stalkerTokens.Delete(id)
+	s.stopActiveOf(id)
 	s.mu.Lock()
 	if st := s.syncs[id]; st != nil && !st.running {
 		delete(s.syncs, id) // nor its last result
@@ -814,6 +821,10 @@ func (s *Service) runSync(ctx context.Context, id int64, allowDrop bool) (res Sy
 		res, err := s.syncLocal(ctx, sub, allowDrop)
 		if err != nil {
 			s.st.SetSyncResult(s.life, id, "error", err.Error(), nil)
+			return SyncResult{}, err
+		}
+		// Hidden titles and watch progress from a restored backup.
+		if err := s.st.ApplyPendingRestore(ctx); err != nil {
 			return SyncResult{}, err
 		}
 		// Done only once the selection shows the new rows, as below.

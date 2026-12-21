@@ -220,9 +220,11 @@ func (s *Store) ItemAdult(ctx context.Context, id int64) (bool, error) {
 }
 
 // GroupAdult reports whether any variant of a channel or title is adult.
+// A group with no title left (its subscription was deleted, a restore not
+// yet synchronised) counts as adult: nothing says it is not.
 func (s *Store) GroupAdult(ctx context.Context, groupKey string) (bool, error) {
 	var adult bool
-	err := s.r.QueryRowContext(ctx, `SELECT coalesce(max(adult), 0) FROM item WHERE group_key = ?`, groupKey).Scan(&adult)
+	err := s.r.QueryRowContext(ctx, `SELECT coalesce(max(adult), 1) FROM item WHERE group_key = ?`, groupKey).Scan(&adult)
 	return adult, err
 }
 

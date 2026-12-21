@@ -304,6 +304,27 @@
   }
   addEventListener("pagehide", () => { if (state.buffer) navigator.sendBeacon(state.buffer.stop); });
 
+  // The Android app in the background (Home, standby, another app): the page
+  // goes on loading and would hold the provider's connection with nobody
+  // watching. The channel stops and is tuned again on return. In the small
+  // window the page stays visible; a channel paused by the viewer keeps its
+  // buffer.
+  if (window.VodMax.native) {
+    let left = false;
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        // Radio is listened to with the screen off.
+        if (!state.current || state.current.section === "radio" || (state.player && state.player.userPaused)) return;
+        left = true;
+        state.tuneGen++; // also a tune still on its way
+        stopPlayer();
+      } else if (left) {
+        left = false;
+        tune(state.current);
+      }
+    });
+  }
+
   function step(delta) {
     const list = state.channels;
     if (list.length === 0) return;
@@ -389,12 +410,17 @@
   const touch = window.matchMedia("(pointer: coarse), (max-width: 800px)");
   // The search field on top filters the list as you type (name or number);
   // switching list keeps the words.
+  // Closed, or another list asked for, while the channels load: the late
+  // answer is dropped (listSeq).
+  let listSeq = 0;
   async function openList(listIndex) {
+    const my = ++listSeq;
     hideControls();
     const list = LISTS[listIndex];
     let channels, every = null;
     // Cartelle: the search looks in every channel, folders are narrow.
-    try { [channels, every] = await Promise.all([load(list), state.folders ? allChannels() : null]); } catch (e) { flash(e.message); return; }
+    try { [channels, every] = await Promise.all([load(list), state.folders ? allChannels() : null]); } catch (e) { if (my === listSeq) flash(e.message); return; }
+    if (my !== listSeq) return;
     const query = state.overlay ? state.overlay.query : "";
     const onTab = state.folders && Boolean(state.overlay && state.overlay.selected < 0); // ◀ ▶ on the folder: it stays selected
     if (!state.overlay) $("list-search").value = "";
@@ -520,6 +546,7 @@
   }
 
   function closeList() {
+    listSeq++;
     if ($("picker")) $("picker").close();
     if (document.activeElement === search) search.blur();
     state.overlay = null;
@@ -629,15 +656,18 @@
   // The open list again from the server, the selection on the same channel
   // (or where it was, when that one is gone).
   async function reloadList() {
-    if (state.overlay) {
-      const keep = state.overlay.channels[state.overlay.selected];
-      state.overlay.all = await load(LISTS[state.overlay.listIndex]);
-      if (state.overlay.every) state.overlay.every = await allChannels();
-      filterList();
-      const i = state.overlay.channels.findIndex((c) => keep && c.id === keep.id);
-      state.overlay.selected = Math.max(0, Math.min(i < 0 ? state.overlay.selected : i, state.overlay.channels.length - 1));
-      renderList();
-    }
+    const o = state.overlay;
+    if (!o) return;
+    const keep = o.channels[o.selected];
+    const all = await load(LISTS[o.listIndex]);
+    const every = o.every ? await allChannels() : null;
+    if (state.overlay !== o) return; // closed or changed meanwhile
+    o.all = all;
+    o.every = every;
+    filterList();
+    const i = o.channels.findIndex((c) => keep && c.id === keep.id);
+    o.selected = Math.max(0, Math.min(i < 0 ? o.selected : i, o.channels.length - 1));
+    renderList();
   }
 
   // Hidden with all its versions, as from the Categorie page (admin only).

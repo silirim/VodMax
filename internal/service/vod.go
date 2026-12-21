@@ -770,7 +770,6 @@ func (s *Service) OpenRemux(ctx context.Context, sessionID string, position floa
 		skip, position = position-minute.Seconds(), 0
 		// No ffmpeg (the Android app on its own): the archive's MPEG-TS as
 		// it is, for the app's player, which reads it.
-		// shortcut: starts at the minute, up to 59 s before the position; skip by reading if it matters.
 		if _, err := exec.LookPath(s.ffmpegBin()); err != nil {
 			resp, err := s.upstream(streamCtx, sess.subID, sess.url, "")
 			if err != nil {
@@ -782,7 +781,11 @@ func (s *Service) OpenRemux(ctx context.Context, sessionID string, position floa
 				release()
 				return nil, fmt.Errorf("archivio del provider: %s", resp.Status)
 			}
-			return &Stream{ReadCloser: &releasingBody{ReadCloser: resp.Body, release: release}, ContentType: "video/mp2t", Title: sess.title}, nil
+			body := resp.Body
+			if skip > 0 {
+				body = &tsSkip{ReadCloser: body, ticks: int64(skip * tsClockRate)}
+			}
+			return &Stream{ReadCloser: &releasingBody{ReadCloser: body, release: release}, ContentType: "video/mp2t", Title: sess.title}, nil
 		}
 		args = append(args, "-fflags", "+genpts+discardcorrupt", "-f", "mpegts")
 	} else {
@@ -848,6 +851,94 @@ func (s *Service) OpenRemux(ctx context.Context, sessionID string, position floa
 	}
 	return &Stream{ReadCloser: &releasingBody{ReadCloser: body, release: release}, ContentType: contentType,
 		Title: sess.title}, nil
+}
+
+const (
+	tsClockRate = 90000 // ticks of the stream's clock (PCR) per second
+	// tsSkipTime ends a skip on a slow line: the app's player gives up
+	// after 30 s without data.
+	tsSkipTime = 15 * time.Second
+	// tsSkipQuiet ends it when this many bytes hold no clock (it comes
+	// every 0.1 s): not MPEG-TS, or nothing to measure with.
+	tsSkipQuiet = 2 << 20
+	// tsClockJump: a longer step, or one back, is a cut in the archive.
+	tsClockJump = 5 * tsClockRate
+)
+
+// tsSkip drops the first ticks of an MPEG-TS stream, measured on its
+// clock, at the first Read. When the clock cannot tell, the stream goes on
+// from where it is: from its start if no clock was found at all.
+type tsSkip struct {
+	io.ReadCloser
+	ticks int64  // still to skip; 0: done
+	out   []byte // read while skipping, to pass on
+	err   error  // met while skipping, after out
+}
+
+func (k *tsSkip) Read(p []byte) (int, error) {
+	if k.ticks > 0 {
+		k.skip()
+		k.ticks = 0
+	}
+	if len(k.out) > 0 {
+		n := copy(p, k.out)
+		k.out = k.out[n:]
+		return n, nil
+	}
+	if k.err != nil {
+		return 0, k.err
+	}
+	return k.ReadCloser.Read(p)
+}
+
+func (k *tsSkip) skip() {
+	var pk tsPackets
+	var raw, tail []byte // all that was read before the first clock; the latest packets
+	pid, last, passed, quiet := -1, int64(0), int64(0), 0
+	buf := make([]byte, 64<<10)
+	for until := time.Now().Add(tsSkipTime); ; {
+		n, err := k.ReadCloser.Read(buf)
+		if pid < 0 {
+			raw = append(raw, buf[:n]...)
+		}
+		quiet += n
+		whole := pk.take(buf[:n])
+		if len(whole) > 0 {
+			tail = whole
+		}
+		for i := 0; i < len(whole); i += 188 {
+			id, clock, ok := tsClock(whole[i : i+188])
+			if !ok || pid >= 0 && id != pid {
+				continue
+			}
+			quiet = 0
+			if pid < 0 {
+				pid, last, raw = id, clock, nil
+				continue
+			}
+			step := (clock - last) & (1<<33 - 1) // 33 bits, it wraps
+			last = clock
+			if passed += step; passed >= k.ticks || step > tsClockJump {
+				k.out, k.err = append(whole[i:], pk.pend...), err
+				return
+			}
+		}
+		if err != nil || quiet > tsSkipQuiet || time.Now().After(until) {
+			if k.out, k.err = raw, err; pid >= 0 {
+				k.out = append(tail, pk.pend...)
+			}
+			return
+		}
+	}
+}
+
+// tsClock reads the clock (PCR, 90 kHz) of a TS packet that carries one.
+func tsClock(p []byte) (pid int, clock int64, ok bool) {
+	if p[3]&0x20 == 0 || p[4] < 7 || p[5]&0x10 == 0 {
+		return 0, 0, false
+	}
+	return int(p[1]&0x1f)<<8 | int(p[2]),
+		int64(p[6])<<25 | int64(p[7])<<17 | int64(p[8])<<9 | int64(p[9])<<1 | int64(p[10])>>7, true
 }
 
 // remux starts ffmpeg; if the graphics card does not start, it converts

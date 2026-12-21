@@ -245,6 +245,14 @@
     }
   });
   addEventListener("pagehide", () => { for (const c of state.cells) stop(c); });
+  // The Android app in the background: the connections are freed, and the
+  // boxes open again on return (as in tv.js).
+  if (window.VodMax.native) document.addEventListener("visibilitychange", () => {
+    for (const c of state.cells) {
+      if (document.hidden) stop(c);
+      else { render(c, ""); play(c); }
+    }
+  });
 
   // Keep "now" fresh.
   setInterval(async () => {

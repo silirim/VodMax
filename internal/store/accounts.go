@@ -184,16 +184,48 @@ func (s *Store) Subscription(ctx context.Context, id int64) (Subscription, error
 	return sub, err
 }
 
+// DeleteSubscription removes a subscription with its catalog. SQLite may
+// give its id, and those of its titles, to the next subscription: what
+// points to them without a foreign key (watch progress, downloads,
+// recordings, provider details, what a restore left pending) must not end
+// up on other titles.
 func (s *Store) DeleteSubscription(ctx context.Context, id int64) error {
 	if err := s.DeleteGuide(ctx, fmt.Sprintf("sub:%d", id)); err != nil {
 		return err
 	}
-	res, err := s.w.ExecContext(ctx, `DELETE FROM subscription WHERE id = ?`, id)
+	tx, err := s.w.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for _, q := range []string{
+		`DELETE FROM progress WHERE media = 'movie' AND EXISTS (SELECT 1 FROM item i WHERE i.id = progress.media_id AND i.subscription_id = ?)`,
+		`DELETE FROM progress WHERE media = 'episode' AND EXISTS (SELECT 1 FROM episode e JOIN item i ON i.id = e.series_item_id
+			WHERE e.id = progress.media_id AND i.subscription_id = ?)`,
+		`UPDATE download SET status = 'failed', error = 'l''abbonamento di questo download è stato eliminato'
+			WHERE subscription_id = ? AND status IN ('queued', 'downloading', 'paused')`,
+		// Subscription 0: never linked again (see ApplyPendingRestore).
+		`UPDATE download SET media_id = -id, subscription_id = 0 WHERE subscription_id = ?`,
+		// Recordings find their channel by its group key.
+		`UPDATE recording SET item_id = 0 WHERE item_id IN (SELECT id FROM item WHERE subscription_id = ?)`,
+		`DELETE FROM meta_cache WHERE key IN (SELECT 'p:' || id FROM item WHERE subscription_id = ?)`,
+	} {
+		if _, err := tx.ExecContext(ctx, q, id); err != nil {
+			return err
+		}
+	}
+	if err := dropPending(ctx, tx, id); err != nil {
+		return err
+	}
+	res, err := tx.ExecContext(ctx, `DELETE FROM subscription WHERE id = ?`, id)
 	if err != nil {
 		return err
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
 		return ErrNotFound
+	}
+	if err := tx.Commit(); err != nil {
+		return err
 	}
 	_, err = s.w.ExecContext(ctx, `INSERT INTO item_search(item_search) VALUES ('rebuild')`)
 	return err

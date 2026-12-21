@@ -151,6 +151,11 @@ window.VodMax = (() => {
     input.focus();
   }
 
+  // In the Android app, the way back to its first screen (another server, or
+  // this device on its own again) from the panels that come before the
+  // menu: on a TV a profile without its PIN reaches nothing else.
+  const serverLink = () => native ? el("button", { type: "button", className: "link", onclick: () => native.changeServer() }, t("Cambia server")) : null;
+
   // Pairing: the device shows a code, an admin approves it elsewhere.
   // A page fails several requests with 401 at once: they share one run,
   // or each would ask for a code of its own and keep polling it (the
@@ -178,7 +183,7 @@ window.VodMax = (() => {
     } catch (e) {
       const admin = el("button", { type: "button", className: "link", onclick: () => askToken() }, t("Ho il token di amministrazione"));
       const again = el("button", { type: "button", onclick: () => showPairing(true) }, t("Riprova"));
-      overlay("pairing", el("h1", {}, "VodMax"), el("p", {}, t("Impossibile avviare l'abbinamento: {error}", { error: e.message })), again, admin);
+      overlay("pairing", el("h1", {}, "VodMax"), el("p", {}, t("Impossibile avviare l'abbinamento: {error}", { error: e.message })), again, admin, serverLink());
       again.focus();
       return;
     }
@@ -191,7 +196,7 @@ window.VodMax = (() => {
       ssoError ? el("p", { className: "hint bad" }, ssoError) : null,
       el("p", {}, t("Su un dispositivo già abbinato, con un profilo amministratore, apri Impostazioni → Dispositivi → Abbina, e inserisci il codice:")),
       code, el("p", { className: "hint" }, t("Il codice vale 10 minuti, poi ne compare uno nuovo.")),
-      ssoButton ? el("p", { className: "hint" }, t("Oppure entra con l'account di casa:")) : null, ssoButton, admin);
+      ssoButton ? el("p", { className: "hint" }, t("Oppure entra con l'account di casa:")) : null, ssoButton, admin, serverLink());
     (ssoButton || admin).focus();
     const poll = async () => {
       try {
@@ -234,7 +239,7 @@ window.VodMax = (() => {
       avatar(p, "big"), el("span", { className: "profile-name" }, p.name), el("span", { className: "profile-kind" }, KIND[p.kind] ? t(KIND[p.kind]) : "",
         p.has_pin && window.VodMaxIcons ? VodMaxIcons.icon("lock", t("con PIN")) : "")));
     const box = overlay("profiles", el("h1", {}, t("Chi guarda?")), el("div", { className: "profile-grid" }, ...buttons),
-      window.VodMaxI18n.picker("on-overlay"));
+      window.VodMaxI18n.picker("on-overlay"), serverLink());
     if (buttons[0]) buttons[0].focus();
     async function choose(p) {
       if (!p.has_pin) return select(p, "");
@@ -654,6 +659,9 @@ window.VodMax = (() => {
     if (!appUpdate(info) || (who.profile && who.profile.kind === "kids")) return;
     updateInfo = info;
     showUpdateEntries();
+    // Live TV and Multiview use the remote's keys themselves: the banner's
+    // buttons could not be pressed. It comes on the next menu page.
+    if (document.querySelector("#screen, #mosaic")) return;
     try { if (sessionStorage.getItem("vodmax.updateOffered")) return; } catch { /* private mode */ }
     if (store.get("updateSkipped", "") === info.latest) return;
     const snooze = store.get("updateSnoozed", null);

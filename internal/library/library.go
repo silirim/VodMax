@@ -79,11 +79,17 @@ func Scan(root, content string) (*Result, error) {
 func videos(root, dir string) ([]string, int) {
 	var out []string
 	skipped := 0
-	filepath.WalkDir(filepath.Join(root, dir), func(p string, d fs.DirEntry, err error) error {
+	// The final separator makes the walk enter a folder that is a link (the
+	// person chose it). Its own name is not filtered, only those inside.
+	top := filepath.Join(root, dir) + string(filepath.Separator)
+	filepath.WalkDir(top, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			if d != nil && d.IsDir() {
 				return fs.SkipDir
 			}
+			return nil
+		}
+		if p == top {
 			return nil
 		}
 		name := d.Name()
@@ -354,7 +360,11 @@ func ParseName(name string) (string, int, int) {
 			break
 		}
 	}
-	s = releaseTags.ReplaceAllString(s, "")
+	// With a year the tags after it are already cut: what is left is the
+	// title, which may hold such a word ("Charlotte's Web (2006)").
+	if year == 0 {
+		s = releaseTags.ReplaceAllString(s, "")
+	}
 	s = strings.Join(strings.Fields(strings.Trim(s, " -–._()[]")), " ")
 	if s == "" {
 		s = strings.TrimSpace(name)

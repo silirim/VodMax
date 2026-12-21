@@ -98,10 +98,13 @@ func (c *rangeCache) Size(ctx context.Context, from int64) (int64, error) {
 	defer c.unregister(id)
 	for {
 		c.mu.Lock()
-		size, err, ch := c.size, c.err, c.changed
+		size, err, closed, ch := c.size, c.err, c.closed, c.changed
 		c.mu.Unlock()
 		if size >= 0 {
 			return size, nil
+		}
+		if closed {
+			return 0, ErrSession
 		}
 		if err != nil {
 			return 0, err
@@ -167,6 +170,16 @@ func (c *rangeCache) WriteRange(ctx context.Context, w io.Writer, from, to int64
 // wait blocks until chunk k is on disk.
 func (c *rangeCache) wait(ctx context.Context, id int, k int64) error {
 	c.mu.Lock()
+	// Checked before the chunks: after Close they are still listed but gone
+	// from the disk, and WriteRange would ask for them again for ever.
+	if c.closed {
+		c.mu.Unlock()
+		return ErrSession
+	}
+	if err := ctx.Err(); err != nil {
+		c.mu.Unlock()
+		return err
+	}
 	c.readers[id] = k
 	if _, ok := c.have[k]; ok {
 		c.have[k] = time.Now()

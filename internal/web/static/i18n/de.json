@@ -892,5 +892,8 @@
   "Nascosto: {name}": "Ausgeblendet: {name}",
   "Di nuovo visibile: {name}": "Wieder sichtbar: {name}",
   "Nascosti uno per uno ({n})": "Einzeln ausgeblendet ({n})",
-  "IP visto dal provider": "Vom Anbieter gesehene IP"
+  "IP visto dal provider": "Vom Anbieter gesehene IP",
+  "Mostra l'IP visto dal provider": "Vom Anbieter gesehene IP anzeigen",
+  "Quando premi, VodMax chiede l'indirizzo a Cloudflare (1.1.1.1) dalla rete del server: se la VPN esterna non è attiva, Cloudflare vede l'indirizzo di casa.": "Beim Drücken fragt VodMax die Adresse bei Cloudflare (1.1.1.1) über das Netz des Servers ab: Ist das externe VPN nicht aktiv, sieht Cloudflare die Adresse deines Anschlusses.",
+  "Quando premi, VodMax chiede l'indirizzo a Cloudflare (1.1.1.1) attraverso questa VPN.": "Beim Drücken fragt VodMax die Adresse bei Cloudflare (1.1.1.1) über dieses VPN ab."
 }

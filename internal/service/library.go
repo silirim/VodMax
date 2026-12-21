@@ -77,6 +77,18 @@ func (s *Service) syncLocal(ctx context.Context, sub store.Subscription, allowDr
 	if err != nil {
 		return SyncResult{}, err
 	}
+	// The content was changed (films ↔ series): what was read as the other
+	// kind goes. A call of its own, so that the check on a sudden drop still
+	// protects the current kind.
+	other := library.Series
+	if set.Content == library.Series {
+		other = library.Movies
+	}
+	old, err := s.st.ReplaceCatalog(ctx, sub.ID, []string{other}, nil, nil, true, nil)
+	if err != nil {
+		return SyncResult{}, err
+	}
+	imp.Removed += old.Removed
 	if set.Content == library.Series {
 		ids, err := s.st.ItemIDs(ctx, sub.ID, "series")
 		if err != nil {

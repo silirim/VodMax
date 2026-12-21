@@ -659,7 +659,7 @@ body.with-panel #server-problems { display: none; }
 .setup-panel input { width: 100%; margin: 0.5rem 0 1rem; }
 .setup-panel .hint { color: var(--soft); font-size: var(--t-s); }
 .setup-panel .hint.bad { color: var(--bad); }
-.setup-panel button.link { min-height: 0; margin-top: 1rem; padding: 0; color: var(--soft); background: none; border: 0; border-radius: 0; box-shadow: none; text-decoration: underline; cursor: pointer; font: inherit; }
+.setup-panel button.link { min-height: 0; margin: 1rem 1.5rem 0 0; padding: 0; color: var(--soft); background: none; border: 0; border-radius: 0; box-shadow: none; text-decoration: underline; cursor: pointer; font: inherit; }
 .setup-panel button.link:focus { color: var(--text); transform: none; outline: 2px solid var(--focus); outline-offset: 3px; }
 .setup-panel button.sso { display: flex; width: 100%; margin-top: 0.5rem; }
 .pair-code { font-size: var(--t-3xl); font-weight: 800; letter-spacing: 0.2em; text-align: center; margin: 1.2rem 0; font-variant-numeric: tabular-nums; }

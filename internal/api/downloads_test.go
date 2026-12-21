@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"io"
 	"log/slog"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -248,5 +249,95 @@ func TestDownloadStartsAgainWhenThePartIsTooLong(t *testing.T) {
 	p.mu.Unlock()
 	if !strings.Contains(ranges, "bytes=1048676-") {
 		t.Fatalf("requests: %s", ranges)
+	}
+}
+
+// slowDownload queues 1408 from a provider that serves films with film.
+func slowDownload(t *testing.T, film http.HandlerFunc) (e *env, p *tvProvider, movie string) {
+	t.Helper()
+	e, p = tvSetup(t)
+	p.mu.Lock()
+	p.film = film
+	p.mu.Unlock()
+	e.svc.SetRecordStall(2 * time.Second) // before the queue runs: it is read without a lock
+	dir := t.TempDir()
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	if err := e.svc.StartDownloads(ctx, dir, slog.New(slog.NewTextHandler(io.Discard, nil))); err != nil {
+		t.Fatal(err)
+	}
+	e.do(t, "POST", "/api/v1/downloads", map[string]any{"media": "movie", "id": findItem(t, e, "movie", "1408")}, true)
+	return e, p, filepath.Join(dir, "Movies", "1408 (2007)", "1408 (2007).mp4")
+}
+
+// waitDownload waits for the only download to be in a state ok accepts.
+func waitDownload(t *testing.T, e *env, what string, ok func(downloadRow) bool) downloadRow {
+	t.Helper()
+	for deadline := time.Now().Add(15 * time.Second); ; time.Sleep(100 * time.Millisecond) {
+		_, body := e.do(t, "GET", "/api/v1/downloads", nil, true)
+		var list []downloadRow
+		json.Unmarshal(body, &list)
+		if len(list) == 1 && ok(list[0]) {
+			return list[0]
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("waiting for %s: %s", what, body)
+		}
+	}
+}
+
+// A provider that keeps the connection open and sends nothing more: the
+// download leaves it, says why, and carries on from there later.
+func TestDownloadLeavesASilentProvider(t *testing.T) {
+	e, p, movie := slowDownload(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Length", strconv.Itoa(len(fakeFilm)))
+		w.Write(fakeFilm[:5000])
+		w.(http.Flusher).Flush()
+		<-r.Context().Done()
+	})
+	d := waitDownload(t, e, "the stall", func(d downloadRow) bool { return d.Status == "queued" && d.Error != "" })
+	if d.Bytes != 5000 || !strings.Contains(d.Error, "ha smesso di mandare dati") {
+		t.Fatalf("stalled: %+v", d)
+	}
+	p.mu.Lock()
+	p.film = nil
+	p.mu.Unlock()
+	e.do(t, "POST", "/api/v1/downloads/"+strconv.FormatInt(d.ID, 10)+"/resume", nil, true)
+	waitDownloads(t, e, 1)
+	if got, err := os.ReadFile(movie); err != nil || !bytes.Equal(got, fakeFilm) {
+		t.Fatalf("film file: %v (%d bytes)", err, len(got))
+	}
+}
+
+// When the time window closes, the download in progress stops too, without
+// an error, and carries on when it opens.
+func TestDownloadStopsWhenTheWindowCloses(t *testing.T) {
+	e, p, movie := slowDownload(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Length", strconv.Itoa(len(fakeFilm)))
+		for off := 0; off < len(fakeFilm) && r.Context().Err() == nil; off += 4 << 10 {
+			w.Write(fakeFilm[off : off+4<<10])
+			w.(http.Flusher).Flush()
+			time.Sleep(100 * time.Millisecond)
+		}
+	})
+	waitDownload(t, e, "the start", func(d downloadRow) bool { return d.Status == "downloading" })
+	h := time.Now().Hour()
+	window := func(on bool) {
+		if code, body := e.do(t, "PUT", "/api/v1/settings/downloads", map[string]any{"night_only": on, "from_hour": (h + 2) % 24, "to_hour": (h + 3) % 24}, true); code != 200 {
+			t.Fatalf("window: %d %s", code, body)
+		}
+	}
+	window(true)
+	d := waitDownload(t, e, "the window", func(d downloadRow) bool { return d.Status == "queued" })
+	if d.Error != "" || d.Bytes == 0 || d.Bytes >= int64(len(fakeFilm)) {
+		t.Fatalf("outside the window: %+v", d)
+	}
+	p.mu.Lock()
+	p.film = nil
+	p.mu.Unlock()
+	window(false)
+	waitDownloads(t, e, 1)
+	if got, err := os.ReadFile(movie); err != nil || !bytes.Equal(got, fakeFilm) {
+		t.Fatalf("film file: %v (%d bytes)", err, len(got))
 	}
 }

@@ -1,8 +1,12 @@
 package epg
 
 import (
+	"errors"
+	"fmt"
+	"io"
 	"strings"
 	"testing"
+	"testing/iotest"
 	"time"
 )
 
@@ -96,5 +100,41 @@ func TestParseLatin1(t *testing.T) {
 	}
 	if _, err := Parse(strings.NewReader(`<?xml version="1.0" encoding="EBCDIC-X"?><tv></tv>`), Options{}); err == nil {
 		t.Error("unknown encoding accepted")
+	}
+}
+
+// One bad character costs that character, not the guide.
+func TestParseBadCharacters(t *testing.T) {
+	doc := func(decl, title string) string {
+		s := decl + "<tv>"
+		for i, x := range []string{"Prima", title, "Dopo"} {
+			s += fmt.Sprintf(`<programme start="2026102920%02d00 +0100" stop="2026102920%02d00 +0100" channel="a"><title>%s</title></programme>`, i*10, i*10+10, x)
+		}
+		return s + "</tv>"
+	}
+	utf, latin := `<?xml version="1.0" encoding="UTF-8"?>`, `<?xml version="1.0" encoding="ISO-8859-1"?>`
+	for _, c := range []struct{ decl, in, want string }{
+		{utf, "Caff\xe9 nero", "Caff\uFFFD nero"},
+		{"", "Citt\xc3", "Citt\uFFFD"}, // cut in the middle of a character
+		{utf, "a\x0bb", "a b"},
+		{utf, "a&#11;b", "a b"},
+		{utf, "a&#x0B;b", "a b"},
+		{utf, "a&#xFFFF;b", "a b"},
+		{utf, "a\uFFFEb", "a b"},
+		{utf, "Città &amp; €&#8364;&#xe0; & co", "Città & €€à & co"},
+		{latin, "Citt\xe0 \x0b&#0;.", "Città   ."},
+	} {
+		// Read whole and a byte at a time: sequences cut between two reads.
+		for _, r := range []io.Reader{strings.NewReader(doc(c.decl, c.in)), iotest.OneByteReader(strings.NewReader(doc(c.decl, c.in)))} {
+			g, err := Parse(r, Options{})
+			if err != nil || len(g.Programmes) != 3 || g.Programmes[1].Title != c.want {
+				t.Errorf("%q: %+v %v", c.in, g.Programmes, err)
+			}
+		}
+	}
+	// A download that breaks off is still an error.
+	broken := errors.New("broken")
+	if _, err := Parse(io.MultiReader(strings.NewReader("<tv>"), iotest.ErrReader(broken)), Options{}); !errors.Is(err, broken) {
+		t.Errorf("read error lost: %v", err)
 	}
 }

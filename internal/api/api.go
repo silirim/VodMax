@@ -20,6 +20,7 @@ import (
 	"mime"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -1461,14 +1462,23 @@ func (a *api) exportBackup(w http.ResponseWriter, r *http.Request) {
 }
 
 // restoreBackup takes the file as the request body and the password in a
-// header (never in the URL, which may end up in logs).
+// header (never in the URL, which may end up in logs): percent-encoded in
+// X-Backup-Password-Encoded, since browsers send headers as Latin-1 and
+// refuse other characters, or as it is in X-Backup-Password (scripts).
 func (a *api) restoreBackup(w http.ResponseWriter, r *http.Request) {
 	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, service.BackupMaxSize))
 	if err != nil {
 		a.fail(w, r, service.Invalid("file del backup troppo grande o interrotto"))
 		return
 	}
-	if err := a.svc.RestoreBackup(r.Context(), data, r.Header.Get("X-Backup-Password")); err != nil {
+	password := r.Header.Get("X-Backup-Password")
+	if enc := r.Header.Get("X-Backup-Password-Encoded"); enc != "" {
+		if password, err = url.PathUnescape(enc); err != nil {
+			a.fail(w, r, service.Invalid("password del backup non leggibile"))
+			return
+		}
+	}
+	if err := a.svc.RestoreBackup(r.Context(), data, password); err != nil {
 		a.fail(w, r, err)
 		return
 	}

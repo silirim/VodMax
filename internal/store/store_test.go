@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -319,11 +320,22 @@ func TestCopyBeforeMigrating(t *testing.T) {
 		t.Fatalf("copy of a new database: %v", copies)
 	}
 	migrations = all
+	// What a copy cut short leaves behind does not stop the next one.
+	partial := filepath.Join(dir, "pre-upgrade", "partial.tmp")
+	if err := os.MkdirAll(filepath.Dir(partial), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(partial, []byte("half a database"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	st, err = Open(path)
 	if err != nil {
 		t.Fatal(err)
 	}
 	st.Close()
+	if _, err := os.Stat(partial); !os.IsNotExist(err) {
+		t.Fatalf("partial copy left behind: %v", err)
+	}
 	copies, _ := filepath.Glob(filepath.Join(dir, "pre-upgrade", "vodmax-schema16-*.db"))
 	if len(copies) != 1 {
 		t.Fatalf("pre-upgrade copies: %v", copies)
@@ -447,6 +459,130 @@ func TestImportBackupFromAnOlderVersion(t *testing.T) {
 	list, _ := st.Downloads(ctx)
 	if len(list) != 1 || list[0].MediaID != filmID() {
 		t.Fatalf("download points at %d, the film is %d", list[0].MediaID, filmID())
+	}
+}
+
+// A subscription deleted and another added: SQLite gives the new one the
+// same ids, and nothing of the old one may show on its titles.
+func TestDeletedSubscriptionLeavesNothingToTheNext(t *testing.T) {
+	st, sub := openTest(t)
+	ctx := context.Background()
+	list := append(movies(3, "Film"), Item{Kind: "series", SourceID: "s", Title: "Serie", DisplayTitle: "Serie"},
+		Item{Kind: "live", SourceID: "c", Title: "Notte", DisplayTitle: "Notte", GroupKey: "notte"})
+	if _, err := st.ReplaceCatalog(ctx, sub, []string{"movie", "series", "live"}, nil, list, false, nil); err != nil {
+		t.Fatal(err)
+	}
+	st.w.Exec(`UPDATE item SET adult = 0`)
+	if adult, err := st.GroupAdult(ctx, "notte"); err != nil || adult {
+		t.Fatalf("adult with a title: %v %v", adult, err)
+	}
+	ids, _ := st.ItemIDs(ctx, sub, "movie")
+	series, _ := st.ItemIDs(ctx, sub, "series")
+	if err := st.ReplaceEpisodes(ctx, series["s"], []Episode{{SourceID: "e", Season: 1, Number: 1, Title: "Uno"}}); err != nil {
+		t.Fatal(err)
+	}
+	st.SaveProgress(ctx, 1, "movie", ids["1"], 600, 6000)
+	st.SaveProgress(ctx, 1, "episode", 1, 300, 3000)
+	for i, status := range []string{"queued", "paused", "done"} {
+		id, _, err := st.AddDownload(ctx, Download{Media: "movie", MediaID: ids[fmt.Sprint(i)], SubscriptionID: sub, SourceID: fmt.Sprint(i),
+			Title: "Film", Path: fmt.Sprintf("Movies/%d.mp4", i), Meta: "{}"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		st.SetDownloadState(ctx, id, status, 0, 0, "")
+	}
+	live, _ := st.ItemIDs(ctx, sub, "live")
+	if _, err := st.AddRecording(ctx, Recording{ItemID: live["c"], GroupKey: "notte", Channel: "Notte", Title: "Film", Start: 1, Stop: 2}); err != nil {
+		t.Fatal(err)
+	}
+	details := fmt.Sprintf("p:%d", ids["1"])
+	if err := st.PutMeta(ctx, details, `{"plot":"vecchia"}`); err != nil {
+		t.Fatal(err)
+	}
+	pending := pendingRestore{Hidden: []BackupItemRef{{SubscriptionID: sub, Kind: "movie", SourceID: "2"}},
+		Progress: []BackupProgress{{ProfileID: 1, Media: "movie", Item: BackupItemRef{SubscriptionID: sub, Kind: "movie", SourceID: "2"}, Position: 900, Duration: 6000}}}
+	if err := st.SetSetting(ctx, pendingKey, pending); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := st.DeleteSubscription(ctx, sub); err != nil {
+		t.Fatal(err)
+	}
+	if adult, err := st.GroupAdult(ctx, "notte"); err != nil || !adult {
+		t.Fatalf("group with no title left open to kids: %v %v", adult, err)
+	}
+	next, err := st.AddSubscription(ctx, Subscription{Name: "C", Kind: "xtream", Settings: json.RawMessage(`{}`)},
+		func(int64) []byte { return []byte("sealed") })
+	if err != nil || next != sub {
+		t.Fatalf("id %d, was %d: %v", next, sub, err)
+	}
+	if _, err := st.ReplaceCatalog(ctx, next, []string{"movie"}, nil, movies(5, "Altro"), false, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.ApplyPendingRestore(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	st.r.QueryRowContext(ctx, `SELECT (SELECT count(*) FROM progress) + (SELECT count(*) FROM item_override)`).Scan(&n)
+	if n != 0 {
+		t.Errorf("%d rows of the old subscription on the new titles", n)
+	}
+	if _, _, ok, err := st.Meta(ctx, details); ok || err != nil {
+		t.Errorf("provider details of the old title kept: %v %v", ok, err)
+	}
+	if _, subs, err := st.ActiveRecordingsBetween(ctx, 0, 10); err != nil || len(subs) != 1 || subs[0] != 0 {
+		t.Errorf("recording on the new subscription: %v %v", subs, err)
+	}
+	// The worker of a download cut off by the deletion does not revive it.
+	st.SetDownloadState(ctx, 1, "queued", 0, 0, "")
+	if d, ok, _ := st.NextDownload(ctx, nil); ok {
+		t.Errorf("still queued: %+v", d)
+	}
+	downloads, _ := st.Downloads(ctx)
+	for _, d := range downloads {
+		if want := map[bool]string{true: "done", false: "failed"}[d.ID == 3]; d.Status != want || d.SubscriptionID != 0 || d.MediaID != -d.ID || (d.Error == "") != (want == "done") {
+			t.Errorf("download: %+v", d)
+		}
+	}
+	if len(downloads) != 3 {
+		t.Errorf("%d downloads", len(downloads))
+	}
+}
+
+// A copy made before the restored progress found its titles again still
+// holds it.
+func TestBackupKeepsWhatIsPending(t *testing.T) {
+	st, sub := openTest(t)
+	ctx := context.Background()
+	if _, err := st.ReplaceCatalog(ctx, sub, []string{"movie"}, nil, movies(3, "Film"), false, nil); err != nil {
+		t.Fatal(err)
+	}
+	ids, _ := st.ItemIDs(ctx, sub, "movie")
+	st.SaveProgress(ctx, 1, "movie", ids["1"], 600, 6000)
+	plain := func(_ int64, b []byte) ([]byte, error) { return b, nil }
+	seal := func(_ int64, b []byte) []byte { return b }
+	st.PutMeta(ctx, fmt.Sprintf("p:%d", ids["1"]), "{}")
+	for range 2 {
+		b, err := st.ExportBackup(ctx, plain, plain)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := st.ImportBackup(ctx, b, seal, seal, func(string) string { return "" }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := st.ReplaceCatalog(ctx, sub, []string{"movie"}, nil, movies(3, "Film"), false, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.ApplyPendingRestore(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, ok, _ := st.Meta(ctx, fmt.Sprintf("p:%d", ids["1"])); ok {
+		t.Error("provider details kept: item ids are used again")
+	}
+	ids, _ = st.ItemIDs(ctx, sub, "movie")
+	if p, err := st.GetProgress(ctx, 1, "movie", ids["1"]); err != nil || p == nil || p.Position != 600 {
+		t.Fatalf("progress after two restores: %+v %v", p, err)
 	}
 }
 

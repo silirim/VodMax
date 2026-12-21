@@ -674,12 +674,22 @@ const fromEntries = (pairs) => pairs.reduce((o, [k, v]) => { o[k] = v; return o;
     main.replaceChildren(...parts);
   }
 
-  // The address the provider sees (asked through the VPN, filled in when it comes).
-  function publicIP(id) {
-    const b = el("b", {}, "…");
-    api("GET", "/api/v1/vpn/" + id + "/ip").then((r) => { b.textContent = r.ip + (r.country ? " (" + window.VodMax.countryName(r.country) + ")" : ""); })
-      .catch(() => { b.textContent = "?"; });
-    return el("span", {}, t("IP visto dal provider") + " ", b);
+  // The address the provider sees. Cloudflare is asked, so only when the
+  // person presses the button, and the note says so (decision 0059).
+  function publicIP(v) {
+    const b = el("b", {}, "");
+    const shown = el("span", { hidden: true }, t("IP visto dal provider") + " ", b);
+    const ask = button(t("Mostra l'IP visto dal provider"), async () => {
+      b.textContent = "…";
+      shown.hidden = false;
+      try {
+        const r = await api("GET", "/api/v1/vpn/" + v.id + "/ip");
+        b.textContent = r.ip + (r.country ? " (" + window.VodMax.countryName(r.country) + ")" : "");
+      } catch { b.textContent = "?"; }
+    });
+    return el("div", {}, el("div", { className: "facts" }, ask, shown), el("p", { className: "note" }, v.kind === "system"
+      ? t("Quando premi, VodMax chiede l'indirizzo a Cloudflare (1.1.1.1) dalla rete del server: se la VPN esterna non è attiva, Cloudflare vede l'indirizzo di casa.")
+      : t("Quando premi, VodMax chiede l'indirizzo a Cloudflare (1.1.1.1) attraverso questa VPN.")));
   }
   function vpnBox(v) {
     const st = v.status || {};
@@ -690,8 +700,8 @@ const fromEntries = (pairs) => pairs.reduce((o, [k, v]) => { o[k] = v; return o;
         : connected ? t("collegata") : v.running ? t("in collegamento") : t("non collegata"))),
       st.last_handshake && st.last_handshake !== "0001-01-01T00:00:00Z" ? el("span", {}, t("Ultimo handshake") + " ", el("b", {}, when(st.last_handshake))) : null,
       v.running ? el("span", {}, t("Traffico") + " ", el("b", {}, t("{mb} MB ricevuti", { mb: ((st.rx_bytes || 0) / 1e6).toFixed(1) }))) : null,
-      v.health && v.health.reconnects > 0 ? el("span", {}, t("Ricollegamenti automatici") + " ", el("b", {}, v.health.reconnects)) : null,
-      connected ? publicIP(v.id) : null),
+      v.health && v.health.reconnects > 0 ? el("span", {}, t("Ricollegamenti automatici") + " ", el("b", {}, v.health.reconnects)) : null),
+      connected ? publicIP(v) : null,
       v.health && !v.health.ok ? el("p", { className: "note bad" }, "⚠ " + t("{error} (da {since})", { error: v.health.error, since: when(v.health.since) })) : null);
     const connect = button(v.running ? t("Scollega") : t("Collega"), async () => {
       connect.disabled = true;
@@ -1182,7 +1192,9 @@ const fromEntries = (pairs) => pairs.reduce((o, [k, v]) => { o[k] = v; return o;
     if (!a.enabled && mode !== "local") parts.push(result);
     main.replaceChildren(...parts.filter(Boolean));
     assistantPromo();
-    if (local.job && local.job.phase !== "error") assistantPoll = setTimeout(() => { if (state.view === "assistant") render(); }, 1000);
+    // Only while the download is on show: redrawing would empty the other
+    // ways' forms while they are filled in.
+    if (mode === "local" && local.job && local.job.phase !== "error") assistantPoll = setTimeout(() => { if (state.view === "assistant") render(); }, 1000);
   }
 
   function localPanel(a, local, save) {
@@ -1467,7 +1479,7 @@ const fromEntries = (pairs) => pairs.reduce((o, [k, v]) => { o[k] = v; return o;
       if (!file.files[0]) { flash(t("Scegli il file del backup")); return; }
       restoreFrom(async () => {
         const res = await fetch("/api/v1/restore", { method: "POST", body: file.files[0],
-          headers: { ...window.VodMax.authHeaders(), "X-Backup-Password": rpass.value } });
+          headers: { ...window.VodMax.authHeaders(), "X-Backup-Password-Encoded": encodeURIComponent(rpass.value) } });
         if (!res.ok) { const d = await res.json().catch(() => null); throw new Error(d && d.error ? d.error : t("errore {status}", { status: res.status })); }
       });
     };

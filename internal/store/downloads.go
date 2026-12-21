@@ -124,10 +124,12 @@ func (s *Store) NextDownload(ctx context.Context, skip map[int64]bool) (Download
 	return Download{}, false, rows.Err()
 }
 
-// SetDownloadState records status, progress and error.
+// SetDownloadState records status, progress and error. A download whose
+// subscription was deleted stays failed, unless its file was just completed.
 func (s *Store) SetDownloadState(ctx context.Context, id int64, status string, bytes, total int64, errText string) error {
-	_, err := s.w.ExecContext(ctx, `UPDATE download SET status = ?, bytes = ?, total = ?, error = ?, updated_at = ? WHERE id = ?`,
-		status, bytes, total, errText, time.Now().Unix(), id)
+	_, err := s.w.ExecContext(ctx, `UPDATE download SET status = ?, bytes = ?, total = ?, error = ?, updated_at = ?
+		WHERE id = ? AND (subscription_id <> 0 OR ? = 'done')`,
+		status, bytes, total, errText, time.Now().Unix(), id, status)
 	return err
 }
 

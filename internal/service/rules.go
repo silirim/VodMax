@@ -26,7 +26,7 @@ const (
 	maxRuleWords = 20
 )
 
-var nonWord = regexp.MustCompile(`[^a-z0-9]+`)
+var nonWord = regexp.MustCompile(`[^\p{L}\p{M}\p{N}]+`) // every script, as catalog.GroupKey
 
 // fold lowers case and removes accents and punctuation.
 func fold(s string) string {
@@ -34,6 +34,9 @@ func fold(s string) string {
 	s = strings.Map(func(r rune) rune {
 		if unicode.Is(unicode.Mn, r) {
 			return -1
+		}
+		if r == 'ς' { // Greek: only at the end of a word, "Σ" in capitals
+			return 'σ'
 		}
 		return r
 	}, s)
@@ -53,7 +56,7 @@ func hasWord(text, word string) bool {
 		return strings.Contains(" "+text+" ", " "+w+" ")
 	}
 	for _, t := range strings.Fields(text) {
-		if strings.HasPrefix(t, w) && len(t)-len(w) <= 2 {
+		if strings.HasPrefix(t, w) && utf8.RuneCountInString(t)-utf8.RuneCountInString(w) <= 2 {
 			return true
 		}
 	}

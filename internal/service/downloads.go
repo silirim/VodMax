@@ -39,8 +39,11 @@ const (
 	// subscription expired, a provider refusing): the download stops
 	// instead of asking the provider every 5 minutes for ever.
 	downloadAttempts = 5
-	moviesDir        = "Movies"
-	showsDir         = "TV Shows"
+	// downloadStall is how long a download waits for data before it gives
+	// up the connection and is queued again.
+	downloadStall = time.Minute
+	moviesDir     = "Movies"
+	showsDir      = "TV Shows"
 )
 
 // DownloadSettings: an optional time window (e.g. only at night).
@@ -64,6 +67,7 @@ type downloadState struct {
 
 type activeDownload struct {
 	id     int64
+	subID  int64
 	cancel context.CancelFunc
 	bytes  int64
 	total  int64
@@ -390,6 +394,9 @@ func (s *Service) ResumeDownload(ctx context.Context, id int64) error {
 	if d.Status == "done" {
 		return invalid("download già completato")
 	}
+	if d.SubscriptionID == 0 {
+		return invalid("l'abbonamento di questo download è stato eliminato")
+	}
 	s.dl.mu.Lock()
 	delete(s.dl.wait, id)
 	delete(s.dl.fails, id)
@@ -463,6 +470,15 @@ func (s *Service) stopActive(id int64) {
 	}
 }
 
+// stopActiveOf stops the running download of a deleted subscription.
+func (s *Service) stopActiveOf(subID int64) {
+	s.dl.mu.Lock()
+	defer s.dl.mu.Unlock()
+	if a := s.dl.active; a != nil && a.subID == subID {
+		a.cancel()
+	}
+}
+
 // ---- Running ----
 
 func (s *Service) nextDownload(ctx context.Context) {
@@ -484,7 +500,7 @@ func (s *Service) nextDownload(ctx context.Context) {
 		return
 	}
 	runCtx, cancel := context.WithCancel(ctx)
-	a := &activeDownload{id: d.ID, cancel: cancel, bytes: d.Bytes, total: d.Total}
+	a := &activeDownload{id: d.ID, subID: d.SubscriptionID, cancel: cancel, bytes: d.Bytes, total: d.Total}
 	s.dl.mu.Lock()
 	s.dl.active = a
 	s.dl.mu.Unlock()
@@ -541,6 +557,9 @@ func (s *Service) runDownload(ctx context.Context, d store.Download, a *activeDo
 	case streamCtx.Err() != nil:
 		s.st.SetDownloadState(context.Background(), d.ID, "queued", bytes, total, tr("it", "in pausa: la connessione serve a chi guarda"))
 		s.delay(d.ID, time.Minute)
+	case errors.Is(err, errOutsideWindow):
+		// Not a failure: it resumes from the .part when the window opens.
+		s.st.SetDownloadState(context.Background(), d.ID, "queued", bytes, total, "")
 	default:
 		var up *UpstreamError
 		s.dl.mu.Lock()
@@ -617,7 +636,12 @@ func (s *Service) fetchDownload(ctx context.Context, d store.Download, file stri
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	stall := s.rec.stall
+	if stall <= 0 {
+		stall = downloadStall
+	}
+	body := guardStall(resp.Body, stall)
+	defer body.Close()
 	flags := os.O_CREATE | os.O_WRONLY | os.O_APPEND
 	total := resp.ContentLength
 	if resp.StatusCode == http.StatusPartialContent {
@@ -651,7 +675,7 @@ func (s *Service) fetchDownload(ctx context.Context, d store.Download, file stri
 	buf := make([]byte, 256<<10)
 	last := time.Now()
 	for {
-		n, rerr := resp.Body.Read(buf)
+		n, rerr := body.Read(buf)
 		if n > 0 {
 			if _, err := f.Write(buf[:n]); err != nil {
 				return err
@@ -666,12 +690,18 @@ func (s *Service) fetchDownload(ctx context.Context, d store.Download, file stri
 				if !roomFor(filepath.Dir(file), 0) { // something else filled the disk
 					return errNoSpace
 				}
+				if !s.DownloadSettings(ctx).inWindow(last) {
+					return errOutsideWindow
+				}
 			}
 		}
 		if rerr == io.EOF {
 			break
 		}
 		if rerr != nil {
+			if body.stalled.Load() && ctx.Err() == nil {
+				return errors.New("il provider ha smesso di mandare dati")
+			}
 			return rerr
 		}
 	}
@@ -687,6 +717,9 @@ func (s *Service) fetchDownload(ctx context.Context, d store.Download, file stri
 // errNoSpace stops a download that would leave less than minFreeToRecord
 // on the disk.
 var errNoSpace = errors.New("spazio su disco insufficiente")
+
+// errOutsideWindow pauses a download when its time window closes.
+var errOutsideWindow = errors.New("fuori dalla fascia oraria")
 
 // roomFor tells whether n more bytes fit in dir leaving minFreeToRecord
 // free (true when the space cannot be read).

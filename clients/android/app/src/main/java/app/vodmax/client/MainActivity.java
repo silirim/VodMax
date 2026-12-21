@@ -116,17 +116,21 @@ public class MainActivity extends Activity {
         EditText field = findViewById(R.id.server);
         TextView text = findViewById(R.id.setup_text);
         Button connect = findViewById(R.id.connect);
+        View standalone = findViewById(R.id.standalone);
         if (server != null && !server.equals(LocalServer.URL)) field.setText(server);
         if (message != null) text.setText(message);
         Runnable go = () -> {
             String url = normalize(field.getText().toString());
             if (url == null) return;
             connect.setEnabled(false);
+            // Not both at once: stop() below would wait for start(), minutes at worst.
+            standalone.setEnabled(false);
             text.setText(R.string.setup_checking);
             new Thread(() -> {
                 boolean ok = reachable(url);
                 runOnUiThread(() -> {
                     connect.setEnabled(true);
+                    standalone.setEnabled(true);
                     if (!ok) {
                         text.setText(R.string.setup_unreachable);
                         return;
@@ -139,7 +143,7 @@ public class MainActivity extends Activity {
             }).start();
         };
         connect.setOnClickListener(v -> go.run());
-        findViewById(R.id.standalone).setOnClickListener(v -> {
+        standalone.setOnClickListener(v -> {
             // Choosing it again hands the admin token to the page once more:
             // the way back to admin when the device token in it was revoked,
             // locked or its PIN forgotten (no other device exists here).
@@ -200,6 +204,8 @@ public class MainActivity extends Activity {
                 String token = LocalServer.start(this);
                 boolean configured = LocalServer.configured(token);
                 runOnUiThread(() -> {
+                    // Closed during the wait: no page off screen, taking the token from the reopened app.
+                    if (isDestroyed()) return;
                     server = LocalServer.URL;
                     // First start: straight to the subscription to add.
                     String path = configured ? "/" : "/settings.html?view=subscriptions";
@@ -212,6 +218,7 @@ public class MainActivity extends Activity {
                 });
             } catch (Exception e) {
                 runOnUiThread(() -> {
+                    if (isDestroyed()) return;
                     // The choice stays: a busy port passes, next time it may work.
                     showSetup(getString(R.string.local_failed) + ": " + e.getMessage());
                 });
@@ -874,6 +881,13 @@ public class MainActivity extends Activity {
             web.evaluateJavascript("(window.VodMaxNativeBack ? window.VodMaxNativeBack() : false)", handled -> {
                 if (!"true".equals(handled)) moveTaskToBack(true);
             });
+            return true;
+        }
+        // The WebView keeps the Fire TV's ☰ key from the page, which knows it as ContextMenu.
+        if (keyCode == KeyEvent.KEYCODE_MENU && web != null && !signingIn) {
+            if (event.getRepeatCount() == 0) {
+                page("(document.activeElement||document.body).dispatchEvent(new KeyboardEvent('keydown',{key:'ContextMenu',bubbles:true,cancelable:true}))");
+            }
             return true;
         }
         return super.onKeyDown(keyCode, event);

@@ -268,20 +268,22 @@ from outside the store.
    `https://github.com/silirim/VodMax/releases/latest/download/VodMax.apk`
 3. Open VodMax: enter the server address, or choose *Use this device on its own*.
 
-The Fire TV remote has no channel and colour buttons: use Up/Down and OK
-(channel list) on live TV.
+The Fire TV remote has no channel and colour buttons: on live TV Up browses
+the channels, Down opens the buttons (Favourite, Record…), OK the channel
+list; in the list the ☰ key adds or removes a favourite.
 
 ### Fire TV and Android without a server
 
 On the first screen choose **Use this device on its own**: the app starts its own
 VodMax server inside the device and opens Settings → Subscriptions: choose
 how to reach the provider and add the playlist as above. Limits: no
-recordings and no pause of live TV (no ffmpeg on the device); films, series
-and live TV work. The device contacts the playlist itself (through its VPN,
+recordings and no pause of live TV (no ffmpeg on the device); films, series,
+live TV and the archive of the channels that have one (from 0.6.23) work.
+The device contacts the playlist itself (through its VPN,
 if you chose one). Lost admin rights on it (forgotten PIN, a backup
-restored with a PIN you do not know)? Choose *Change server*, then
-*Use this device on its own* again: the app hands the admin token to the
-page once more.
+restored with a PIN you do not know)? Choose *Change server* (on a
+TV it is at the bottom of "Who's watching?"), then *Use this device on its
+own* again: the app hands the admin token to the page once more.
 
 ### LG TV (webOS)
 

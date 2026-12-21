@@ -25,13 +25,14 @@ type tvProvider struct {
 	opened   []string
 	logoHits map[string]int
 	ranges   []string
-	refused  int             // live requests refused for exceeding the connection limit
-	broken   map[string]bool // live streams ("101.ts") the provider does not serve
-	stalls   map[string]bool // live streams that stop sending after a few packets, connection open
-	kicks    map[string]bool // live streams closed after a few packets, as when another client takes the connection
-	holds    map[string]bool // live streams that never answer: the request waits until it is cancelled
-	hits     map[string]int  // live requests per stream, served or not
-	extra    string          // more live streams, JSON objects
+	refused  int              // live requests refused for exceeding the connection limit
+	broken   map[string]bool  // live streams ("101.ts") the provider does not serve
+	stalls   map[string]bool  // live streams that stop sending after a few packets, connection open
+	kicks    map[string]bool  // live streams closed after a few packets, as when another client takes the connection
+	holds    map[string]bool  // live streams that never answer: the request waits until it is cancelled
+	hits     map[string]int   // live requests per stream, served or not
+	extra    string           // more live streams, JSON objects
+	film     http.HandlerFunc // if set, serves films and episodes instead of fakeFilm
 	// Detail pages: detailsDown answers 503, badSeries a page that is not
 	// JSON; detailHits counts the requests.
 	detailsDown, badSeries bool
@@ -83,9 +84,14 @@ func newTVProvider() *tvProvider {
 			p.active++
 			p.maxSeen = max(p.maxSeen, p.active)
 			p.ranges = append(p.ranges, r.URL.Path[strings.LastIndex(r.URL.Path, "/")+1:]+" "+r.Header.Get("Range"))
+			film := p.film
 			p.mu.Unlock()
 			defer func() { p.mu.Lock(); p.active--; p.mu.Unlock() }()
 			w.Header().Set("Content-Type", "video/mp4")
+			if film != nil {
+				film(w, r)
+				return
+			}
 			http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(fakeFilm))
 		case strings.HasPrefix(r.URL.Path, "/live/"):
 			// Like a real provider with max_connections=1: a request

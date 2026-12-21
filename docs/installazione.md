@@ -284,9 +284,9 @@ dispositivo non c'è ffmpeg); film, serie, diretta e archivio dei canali che
 lo hanno (dalla 0.6.23) funzionano. Il
 dispositivo contatta la playlist da sé (tramite la sua VPN, se l'hai
 scelta). Hai perso i diritti di amministratore (PIN dimenticato, un backup
-ripristinato con un PIN che non conosci)? Scegli *Cambia server* e poi di
-nuovo *Usa questo dispositivo da solo*: l'app ripassa alla pagina il token
-di amministrazione.
+ripristinato con un PIN che non conosci)? Scegli *Cambia server* (sulla
+TV è in fondo a "Chi guarda?") e poi di nuovo *Usa questo dispositivo da
+solo*: l'app ripassa alla pagina il token di amministrazione.
 
 ### TV LG (webOS)
 
