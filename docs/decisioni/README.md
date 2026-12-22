@@ -65,7 +65,7 @@ Una decisione approvata si cambia solo con una nuova scheda che la sostituisce.
 | [0057](0057-playlist-da-file-o-link-cloud.md) | Playlist da un file o da un link di Google Drive e Dropbox | **Approvata** |
 | [0058](0058-vista-a-cartelle.md) | Vista a cartelle per TV, film e serie | **Approvata** |
 | [0059](0059-ip-pubblico-della-vpn-su-richiesta.md) | IP pubblico della VPN: chiesto a Cloudflare solo quando premi | Proposta |
-| [0060](0060-menu-pulsanti-e-titoli.md) | Aspetto: menu senza barra, pulsanti piatti, titoli sottili | Proposta |
+| [0060](0060-menu-pulsanti-e-titoli.md) | Aspetto: menu senza barra, pulsanti piatti, titoli sottili | **Approvata** |
 
 ## Ordine consigliato per decidere
 

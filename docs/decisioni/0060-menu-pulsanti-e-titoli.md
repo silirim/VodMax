@@ -1,6 +1,6 @@
 # 0060 — Aspetto: menu senza barra, pulsanti piatti, titoli sottili
 
-Stato: **Proposta** (22 dicembre 2026; da approvare guardando le schermate)
+Stato: **Approvata** (22 dicembre 2026: "Si", dopo le schermate, per la beta 0.6.26)
 
 ## Il problema
 
