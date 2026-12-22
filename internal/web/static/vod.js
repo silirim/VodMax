@@ -131,7 +131,8 @@
     const typing = document.activeElement === $("search");
     state.homeStale = false;
     setTabs();
-    $("search").placeholder = state.view === "tv" ? t("Cerca un canale (nome o numero)") : t("Cerca film e serie");
+    $("search").title = state.view === "tv" ? t("Cerca un canale (nome o numero)") : t("Cerca film e serie");
+    $("search").setAttribute("aria-label", $("search").title);
     store.set("vodView", state.view);
     const main = $("content");
     main.replaceChildren(loading(state.view));
@@ -381,16 +382,16 @@
     const parts = [hero];
     const tonight = await assistant() ? tonightBox() : null;
     if (my !== renderSeq) return;
+    if (favorites.length) parts.push(section(t("In onda sui tuoi canali"), "tv", () => {
+      store.set("tvList", "favorites");
+      if (foldersOn("live")) store.set("folder.live", FAVORITES);
+    }), el("div", { className: "row" }, ...favorites.slice(0, 20).map(channelCard)));
     parts.push(el("h2", { className: "section" }, t("Continua a guardare")));
     parts.push(cont.length ? el("div", { className: "row" }, ...cont.map(continueCard))
       : el("p", { className: "empty" }, t("Qui compaiono i film e gli episodi iniziati e la prossima puntata delle serie che stai seguendo.")));
     if (mine.length) parts.push(section(t("La mia lista"), "mylist"), el("div", { className: "row" }, ...itemCards(mine.slice(0, 24))));
     // TMDB's week, among the titles you have (with a TMDB key).
     if (trending.length) parts.push(section(t("Di tendenza questa settimana")), el("div", { className: "row" }, ...itemCards(trending)));
-    if (favorites.length) parts.push(section(t("In onda sui tuoi canali"), "tv", () => {
-      store.set("tvList", "favorites");
-      if (foldersOn("live")) store.set("folder.live", FAVORITES);
-    }), el("div", { className: "row" }, ...favorites.slice(0, 20).map(channelCard)));
     // Cartelle opens on the folders, not on the newest: no "Vedi tutti".
     parts.push(section(t("Nuovi film"), foldersOn("movie") ? "" : "movie", newest("movie")), el("div", { className: "row" }, ...itemCards(films.items)));
     parts.push(section(t("Nuove serie"), foldersOn("series") ? "" : "series", newest("series")), el("div", { className: "row" }, ...itemCards(series.items)));
@@ -457,71 +458,16 @@
   }
   const detailText = (d) => [d.duration ? Math.round(d.duration / 60) + " min" : "", d.genre ? d.genre.split(",")[0].trim() : ""];
 
-  // The title's logo (TMDB) in place of its name, once it has loaded; the
-  // name stays as its alternative text for screen readers.
-  function titleLogo(h1, url, title) {
-    const img = el("img", { className: "title-logo", alt: title });
-    img.onload = () => { if (h1.isConnected) h1.replaceChildren(img); };
-    img.src = url;
-  }
-
-  // A backdrop that fades into the page. Drawn on a canvas so the bottom of
-  // the picture turns transparent over the ambient (common.js): no seam
-  // where it ends. CSS could only do it with mask-image, which webOS 22 has
-  // only prefixed (and old WebViews not at all). The shade behind the text
-  // and the header is in the picture too, so it fades with it. A detail
-  // page has more text, wider and longer, than a hero: its shade is deeper.
-  function fadedArt(url, box, fadeTop, detail) {
+  // The picture of a hero or a detail page, in its frame (decision 0060).
+  function framedArt(url) {
     return new Promise((resolve) => {
-      const img = new Image();
-      img.onload = () => {
-        const k = Math.min(window.devicePixelRatio || 1, 2);
-        const w = Math.round(box.clientWidth * k), h = Math.round(box.clientHeight * k);
-        if (!w || !h) { resolve(null); return; }
-        const c = el("canvas", { className: "hero-art", width: w, height: h });
-        const g = c.getContext("2d");
-        const s = Math.max(w / img.naturalWidth, h / img.naturalHeight);
-        g.drawImage(img, (w - img.naturalWidth * s) / 2, (h - img.naturalHeight * s) * 0.2, img.naturalWidth * s, img.naturalHeight * s);
-        const bg = getComputedStyle(document.documentElement).getPropertyValue("--bg-rgb").trim() || "11, 12, 16";
-        const shade = (x1, y1, a, hold) => {
-          const gr = g.createLinearGradient(0, 0, x1, y1);
-          gr.addColorStop(0, "rgba(" + bg + "," + a + ")");
-          if (hold) gr.addColorStop(hold, "rgba(" + bg + "," + a + ")");
-          gr.addColorStop(1, "rgba(" + bg + ",0)");
-          g.fillStyle = gr;
-          g.fillRect(0, 0, w, h);
-        };
-        if (detail) shade(w * 0.85, 0, 0.92, 0.55);
-        else shade(w * 0.72, 0, 0.9);
-        shade(0, h * 0.3, 0.55);
-        if (w < h * 1.3) { // a phone: the text spans the width, so the shade goes down, not across
-          const down = detail ? g.createLinearGradient(0, h * 0.12, 0, h * 0.42) : g.createLinearGradient(0, h * 0.2, 0, h * 0.65);
-          down.addColorStop(0, "rgba(" + bg + ",0)");
-          down.addColorStop(1, "rgba(" + bg + "," + (detail ? 0.88 : 0.75) + ")");
-          g.fillStyle = down;
-          g.fillRect(0, 0, w, h);
-        }
-        g.globalCompositeOperation = "destination-in";
-        const fade = g.createLinearGradient(0, h * 0.5, 0, h);
-        fade.addColorStop(0, "rgba(0,0,0,1)");
-        fade.addColorStop(0.55, "rgba(0,0,0,0.5)");
-        fade.addColorStop(1, "rgba(0,0,0,0)");
-        g.fillStyle = fade;
-        g.fillRect(0, 0, w, h);
-        // Below the header (not under it): the top fades in too.
-        if (fadeTop) {
-          const top = g.createLinearGradient(0, 0, 0, h * 0.3);
-          top.addColorStop(0, "rgba(0,0,0,0)");
-          top.addColorStop(1, "rgba(0,0,0,1)");
-          g.fillStyle = top;
-          g.fillRect(0, 0, w, h); // the whole canvas: destination-in clears what it does not cover
-        }
-        resolve(c);
-      };
+      const img = el("img", { className: "hero-art framed", alt: "" });
+      img.onload = () => resolve(img);
       img.onerror = () => resolve(null);
       img.src = url;
     });
   }
+
   // The new picture fades in over the old one, which then goes.
   function setArt(box, art) {
     const old = [...box.querySelectorAll(":scope > .hero-art")];
@@ -556,8 +502,7 @@
     if (heroShown !== h) return;
     plot.textContent = d.plot || "";
     meta.replaceChildren(...metaLine({ ...h, rating: d.rating || h.rating, text: [...(h.text || []), ...detailText(d)] }));
-    if (d.logo) titleLogo(title, d.logo, h.title);
-    const art = d.backdrop ? await fadedArt(d.backdrop, hero, !hero.classList.contains("under")) : null;
+    const art = d.backdrop ? await framedArt(d.backdrop) : null;
     if (heroShown !== h) return;
     setArt(hero, art);
     window.VodMax.setAmbient(d.backdrop || h.poster || "");
@@ -1234,7 +1179,6 @@
     try { d = await api("GET", "/api/v1/items/" + item.id + "/details"); } catch { $("detail-image").hidden = !item.logo; return; }
     if (state.detail !== item) return;
     if (d.title && d.title.toLowerCase() !== item.display_title.toLowerCase()) $("detail-title").textContent = d.title;
-    if (d.logo) titleLogo($("detail-title"), d.logo, $("detail-title").textContent);
     $("detail-meta").replaceChildren(...detailMeta(item, d));
     $("detail-plot").textContent = d.plot || "";
     const people = (d.people || []).slice(0, 12);
@@ -1258,13 +1202,13 @@
       window.VodMax.label(a, "circle-play", "Trailer");
       $("detail-actions").append(a);
     }
-    // The backdrop over the whole top of the page, fading into the ambient;
-    // the poster only when there is none.
+    // The backdrop in its frame, as on Home; the poster only when there is
+    // none.
     $("detail-image").hidden = Boolean(d.backdrop) || !item.logo;
     panel.classList.toggle("with-backdrop", Boolean(d.backdrop));
     if (d.backdrop) {
       window.VodMax.setAmbient(d.backdrop);
-      const art = await fadedArt(d.backdrop, $("detail-art"), false, true);
+      const art = await framedArt(d.backdrop);
       if (state.detail === item) setArt($("detail-art"), art);
     }
   }

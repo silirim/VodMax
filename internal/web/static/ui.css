@@ -34,6 +34,8 @@
   --accent-grad: linear-gradient(90deg, #00f5a0, #00b8f5);
   --accent-soft: rgba(0, 214, 202, 0.18);
   --accent-ink: #04262a; /* text on an accent fill */
+  --fill: rgba(255, 255, 255, 0.13); /* a control at rest */
+  --fill-strong: rgba(255, 255, 255, 0.24); /* under the mouse */
   --rec: #ff4d4f;
   --focus: #ffffff;
   --line: rgba(255, 255, 255, 0.12);
@@ -64,7 +66,8 @@
   --r: 22px; /* panels, dialogs, bars */
   --r-s: 14px; /* posters, cards, tiles, inputs */
   --r-xs: 8px; /* badges, small tags */
-  --r-pill: 999px; /* buttons, chips, tabs, search */
+  --r-pill: 999px; /* progress bars, avatars, round marks */
+  --r-btn: 10px; /* buttons, chips, tabs, search */
   --radius: var(--r-s); /* older name, kept for the page styles */
   /* Depth */
   --shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
@@ -163,7 +166,7 @@ html.nofx #ambient .ambient-img.on { opacity: 0.2; }
    .glass-dark (over video). The shared bars, pickers and dialogs are in
    these lists; a page adds the class to its own floating surfaces. */
 .glass, .glass-strong, .glass-dark,
-#tabs, .picker, .sheet, .bnav, #my-profile, #admin-pin.modal, #country-pick, #update-banner, .panel, .status, #server-problems {
+.picker, .sheet, .bnav, #my-profile, #admin-pin.modal, #country-pick, #update-banner, .panel, .status, #server-problems {
   background-color: var(--glass);
   background-image: var(--glass-sheen), var(--glass-base);
   border: 1px solid var(--glass-line);
@@ -183,54 +186,45 @@ html.nofx #ambient .ambient-img.on { opacity: 0.2; }
 }
 button, a { -webkit-tap-highlight-color: transparent; }
 
-/* ---- Buttons: one family. Glass look without blur; filled white when
-   focused, like the big streaming apps. .primary is white, .danger red
+/* ---- Buttons: one family (decision 0060). Flat, compact, no outline:
+   a soft fill at rest, white when focused, so on a TV the only white
+   button is the one OK presses. .primary has the accent, .danger red
    text. button.small (the actions of a list item) is the same, smaller. */
 .button, .btn, button.small, .lang-picker button, .pin-form button, .me-actions button, .setup-panel button, .dialog-buttons button, #update-banner button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.5em;
-  min-height: 2.4em;
-  padding: 0.6em 1.3em;
+  min-height: 2.2em;
+  padding: 0.45em 1em;
   font: inherit;
+  font-size: 0.92em;
   font-weight: 600;
   line-height: 1.2;
   color: var(--text);
   text-decoration: none;
-  background-color: rgba(255, 255, 255, 0.1);
-  background-image: var(--glass-sheen), var(--control-base);
-  border: 1px solid var(--glass-line);
-  border-radius: var(--r-pill);
-  box-shadow: inset 0 1px 0 var(--glass-hi);
-  cursor: pointer;
-  transition: transform var(--dur) var(--ease), background-color var(--dur), color var(--dur), box-shadow var(--dur);
-}
-.button, .btn { box-shadow: inset 0 1px 0 var(--glass-hi), var(--shadow-s); }
-button.small, .lang-picker button { min-height: 2.2em; padding: 0.4em 1em; font-size: var(--t-s); }
-.button.primary, .btn.primary, button.small.primary, .setup-panel form button, .pin-form button, .dialog-buttons button:first-child {
-  color: var(--ink);
-  background-color: var(--text);
+  background-color: var(--fill);
   background-image: none;
-  border-color: rgba(255, 255, 255, 0.9);
+  border: 0;
+  border-radius: var(--r-btn);
+  box-shadow: none;
+  cursor: pointer;
+  transition: background-color var(--dur), color var(--dur);
+}
+button.small, .lang-picker button { min-height: 2.1em; padding: 0.35em 0.85em; font-size: var(--t-s); }
+.button.primary, .btn.primary, button.small.primary, .setup-panel form button, .pin-form button, .dialog-buttons button:first-child {
+  color: var(--accent-ink);
+  background-color: var(--accent);
 }
 .button.danger, .btn.danger, button.small.danger { color: var(--bad); }
-.button.secondary { background-color: rgba(255, 255, 255, 0.1); }
 @media (hover: hover) and (pointer: fine) {
-  .button:hover, .btn:hover, button.small:hover, .lang-picker button:hover, .pin-form button:hover, .me-actions button:hover, .setup-panel button:hover, .dialog-buttons button:hover, #update-banner button:hover {
-    background-color: rgba(255, 255, 255, 0.18);
-    box-shadow: inset 0 1px 0 var(--glass-hi), 0 0 0 2px rgba(255, 255, 255, 0.55);
-  }
-  .button.primary:hover, .btn.primary:hover, button.small.primary:hover { background-color: #fff; }
+  .button:hover, .btn:hover, button.small:hover, .lang-picker button:hover, .pin-form button:hover, .me-actions button:hover, .setup-panel button:hover, .dialog-buttons button:hover, #update-banner button:hover { background-color: var(--fill-strong); }
+  .button.primary:hover, .btn.primary:hover, button.small.primary:hover { background-color: var(--accent); filter: brightness(1.12); }
 }
 .button:focus, .btn:focus, button.small:focus, .lang-picker button:focus, .pin-form button:focus, .me-actions button:focus, .setup-panel button:focus, .dialog-buttons button:focus, #update-banner button:focus {
   outline: none;
   color: var(--ink);
   background-color: var(--focus);
-  background-image: none;
-  border-color: var(--focus);
-  transform: scale(1.06);
-  box-shadow: var(--glow);
 }
 .button:disabled, .btn:disabled, button.small:disabled, .setup-panel button:disabled, #update-banner button:disabled { opacity: 0.38; cursor: default; transform: none; box-shadow: none; }
 button.small:disabled { cursor: wait; }
@@ -253,7 +247,8 @@ button.small:disabled { cursor: wait; }
 /* ":focus-visible" is left out of these rules on purpose: browsers before
    Chromium 86 (old Android WebViews) drop a whole rule they cannot read. */
 
-/* ---- Header: brand, the menu in a glass pill, search and profile ---- */
+/* ---- Header: brand, the menu as plain words in the middle, search and
+   profile. No bar around them (decision 0060). ---- */
 .top {
   position: sticky;
   top: 0;
@@ -280,61 +275,64 @@ button.small:disabled { cursor: wait; }
 }
 /* The guide's bar is a toolbar (lists and times): no room for the mark. */
 body.guide-page .top::before, body.guide-page .top::after { display: none; } /* the guide scrolls inside its grid */
-#tabs { display: flex; gap: var(--s1); flex-wrap: nowrap; min-width: 0; flex: 0 1 auto; overflow-x: auto; scrollbar-width: none; padding: var(--s1); border-radius: var(--r-pill); box-shadow: inset 0 1px 0 var(--glass-hi), var(--shadow-s); }
+#tabs { display: flex; gap: var(--s1); flex-wrap: nowrap; min-width: 0; flex: 0 1 auto; margin-left: auto; overflow-x: auto; scrollbar-width: none; }
+body.guide-page #tabs { margin-left: 0; }
 #tabs::-webkit-scrollbar { display: none; }
 .tab { flex: none; }
 .tab.icon-only .tab-text { display: none; }
+/* Words only; an icon where there is no word (settings, a tight menu). */
+#tabs .tab[data-view] > .icon, #tabs .tab.compact > .icon { display: none; }
 #profile-chip .tab-text { display: none; } /* the name is in its tooltip */
 .tab {
   display: inline-flex;
   align-items: center;
   gap: 0.45em;
-  padding: 0.5em 1em;
+  padding: 0.35em 0.8em;
   font: inherit;
   font-weight: 500;
-  color: var(--soft);
+  color: rgba(255, 255, 255, 0.8);
   text-decoration: none;
   background: none;
   border: 0;
-  border-radius: var(--r-pill);
+  border-radius: var(--r-btn);
   cursor: pointer;
-  transition: background-color var(--dur), color var(--dur), box-shadow var(--dur);
+  transition: background-color var(--dur), color var(--dur);
 }
-.tab:hover { color: var(--text); background: rgba(255, 255, 255, 0.08); }
-.tab.active { color: var(--text); background: rgba(255, 255, 255, 0.16); box-shadow: inset 0 1px 0 var(--glass-hi); }
-.tab:focus { outline: none; color: var(--ink); background: var(--focus); box-shadow: var(--glow); }
-/* The profile avatar is a small glass pill of its own, next to the search. */
-#profile-chip { flex: none; padding: 0.3em 0.45em; background-color: rgba(255, 255, 255, 0.1); background-image: var(--control-base); border: 1px solid var(--glass-line); }
-#profile-chip:focus { background-color: var(--focus); background-image: none; }
+.tab:hover { color: var(--text); background: var(--fill); }
+.tab.active { color: var(--text); font-weight: 800; }
+.tab:focus { outline: none; color: var(--ink); background: var(--focus); }
+#profile-chip { flex: none; margin-left: auto; padding: 0.3em 0.45em; }
 
+/* "Cerca": a word like the menu's, a field once it has the focus or a
+   text. It opens over the menu, which does not move. */
 #search {
+  flex: none;
+  width: 5.2rem;
   margin-left: auto;
-  /* The menu first: the search box takes what is left. */
-  flex: 1 1 0;
-  min-width: 8rem;
-  max-width: 18rem;
-  width: auto;
-  padding: 0.55em 1.1em;
+  padding: 0.4em 0.8em;
   font: inherit;
+  font-weight: 500;
   color: var(--text);
-  background-color: rgba(255, 255, 255, 0.1);
-  background-image: var(--control-base);
-  border: 1px solid var(--glass-line);
-  border-radius: var(--r-pill);
-  box-shadow: inset 0 1px 0 var(--glass-hi);
+  background-color: transparent;
+  border: 0;
+  border-radius: var(--r-btn);
+  -webkit-appearance: none;
+  appearance: none;
 }
-#search::placeholder { color: var(--soft); }
-#search:focus { border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus); outline: none; }
+#search:hover { background-color: var(--fill); }
+#search:focus, #search:not(:placeholder-shown) { position: relative; z-index: 1; width: 20rem; margin-left: -14.8rem !important; background-color: var(--raised); }
+#search::placeholder { color: rgba(255, 255, 255, 0.8); opacity: 1; }
+#search:focus { box-shadow: 0 0 0 3px var(--focus); outline: none; }
 
 main { padding: 0 var(--safe) 4rem; }
 h2 { margin: 1.8rem 0 0.8rem; font-size: var(--t-l); font-weight: 700; color: var(--text); letter-spacing: -0.01em; }
 
 /* Titles: the page title large, a section title white and bold with
    room for "Vedi tutti ›" on the right (a .see-all link or button). */
-.page-title { margin: 1.6rem 0 1rem; font-size: var(--t-2xl); font-weight: 800; letter-spacing: -0.02em; color: var(--text); border: 0; padding: 0; }
+.page-title { margin: 1.6rem 0 1rem; font-size: var(--t-3xl); font-weight: 300; line-height: 1.1; letter-spacing: -0.035em; color: var(--text); border: 0; padding: 0; }
 h2.section { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s3); margin: var(--s6) 0 var(--s3); padding: 0; font-size: var(--t-l); font-weight: 700; letter-spacing: -0.01em; color: var(--text); border: 0; }
 .page-title + h2.section, h2.section:first-child { margin-top: 1.6rem; }
-.see-all { flex: none; margin-left: auto; padding: 0.2em 0.6em; font: inherit; font-size: var(--t-s); font-weight: 500; color: var(--soft); text-decoration: none; background: none; border: 0; border-radius: var(--r-pill); cursor: pointer; }
+.see-all { flex: none; margin-left: auto; padding: 0.2em 0.6em; font: inherit; font-size: var(--t-s); font-weight: 500; color: var(--soft); text-decoration: none; background: none; border: 0; border-radius: var(--r-btn); cursor: pointer; }
 .see-all::after { content: " ›"; }
 .see-all:hover { color: var(--text); }
 .see-all:focus { outline: none; color: var(--ink); background: var(--focus); }
@@ -379,22 +377,21 @@ h2.section { display: flex; align-items: baseline; justify-content: space-betwee
   display: inline-flex;
   align-items: center;
   gap: 0.4em;
-  padding: 0.45em 1em;
+  padding: 0.35em 0.85em;
   font: inherit;
   font-size: var(--t-s);
   font-weight: 500;
   color: var(--soft);
-  background-color: rgba(255, 255, 255, 0.08);
-  background-image: var(--control-base);
-  border: 1px solid var(--line);
-  border-radius: var(--r-pill);
+  background-color: rgba(255, 255, 255, 0.07);
+  border: 0;
+  border-radius: var(--r-btn);
   cursor: pointer;
-  transition: background-color var(--dur), color var(--dur), transform var(--dur) var(--ease), box-shadow var(--dur);
+  transition: background-color var(--dur), color var(--dur);
 }
 a.chip { text-decoration: none; }
-.chip.active { color: var(--text); background-color: rgba(255, 255, 255, 0.16); border-color: var(--glass-line); box-shadow: inset 0 1px 0 var(--glass-hi); }
+.chip.active { color: var(--text); font-weight: 700; background-color: var(--fill-strong); }
 .chip:hover { color: var(--text); }
-.chip:focus { outline: none; color: var(--ink); background: var(--focus); border-color: var(--focus); transform: scale(1.06); box-shadow: var(--glow); }
+.chip:focus { outline: none; color: var(--ink); background: var(--focus); }
 .chip-label { color: var(--soft); font-size: var(--t-s); margin: 0 0.2rem 0 0.6rem; }
 .chip-label:first-child { margin-left: 0; }
 
@@ -596,7 +593,8 @@ input[type="checkbox"], input[type="radio"] { width: 1.25em; height: 1.25em; mar
 @media (max-width: 700px) {
   .top { flex-wrap: wrap; padding-top: 0.6rem; }
   #tabs { overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }
-  #search { width: 100%; flex: 1 1 0; max-width: none; margin: 0; }
+  .top::before { flex: 1 1 auto; }
+  #search, #search:focus, #search:not(:placeholder-shown) { width: 100%; flex: 1 1 0; margin: 0 !important; background-color: var(--fill); }
   .tab { padding: 0.45em 0.8em; }
 }
 /* Fingers: every target at least 44 px tall. */
@@ -624,7 +622,7 @@ input[type="checkbox"], input[type="radio"] { width: 1.25em; height: 1.25em; mar
   color: var(--text);
   background: rgba(255, 255, 255, 0.08);
   border: 1px solid var(--glass-line);
-  border-radius: var(--r-pill);
+  border-radius: var(--r-btn);
   box-shadow: inset 0 1px 0 var(--glass-hi);
 }
 .picker input:focus { border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus); outline: none; }
@@ -732,7 +730,7 @@ body.with-panel #server-problems { display: none; }
 .lang-picker button.active { color: var(--text); border-color: var(--text); }
 .lang-picker button:hover { color: var(--text); }
 /* Inside the profile and pairing panels too (their form buttons are filled). */
-.setup-panel .lang-picker button { color: var(--soft); background-color: rgba(255, 255, 255, 0.1); background-image: var(--glass-sheen), var(--control-base); border: 1px solid var(--glass-line); border-radius: var(--r-pill); }
+.setup-panel .lang-picker button { color: var(--soft); background-color: rgba(255, 255, 255, 0.1); background-image: var(--glass-sheen), var(--control-base); border: 1px solid var(--glass-line); border-radius: var(--r-btn); }
 .setup-panel .lang-picker button.active { color: var(--text); border-color: var(--text); }
 .setup-panel .lang-picker button:focus { color: var(--ink); background-color: var(--focus); background-image: none; border-color: var(--focus); }
 
@@ -792,7 +790,7 @@ body.with-panel #server-problems { display: none; }
 .color-row { display: flex; flex-wrap: wrap; gap: 0.6rem; }
 .color-pick { width: 2.8rem; height: 2.8rem; }
 .me-pin { margin-top: 1.2rem; }
-.me-pin summary { display: inline-block; padding: 0.6rem 1rem; color: var(--text); background: rgba(255, 255, 255, 0.1); border: 1px solid var(--glass-line); border-radius: var(--r-pill); cursor: pointer; }
+.me-pin summary { display: inline-block; padding: 0.6rem 1rem; color: var(--text); background: rgba(255, 255, 255, 0.1); border: 1px solid var(--glass-line); border-radius: var(--r-btn); cursor: pointer; }
 .me-pin summary:focus { outline: none; color: var(--ink); background: var(--focus); box-shadow: var(--glow); }
 .pin-form { display: grid; gap: 0.6rem; max-width: 22rem; margin-top: 0.8rem; }
 .pin-form label { display: grid; gap: 0.3rem; color: var(--soft); font-size: var(--t-s); }
@@ -839,17 +837,9 @@ body.with-panel #server-problems { display: none; }
 /* Body classes set by common.js (no :has(): webOS 22 ignores it). */
 body.with-player #server-problems, body.with-panel #server-problems, body.with-detail #server-problems { display: none; }
 #profile-chip + #search { margin-left: 0; }
-/* Up to 1080p TVs: tighter menu, so it fits beside the word mark and the
-   search without scrolling sideways. */
-@media (min-width: 801px) and (max-width: 2000px) {
-  #tabs .tab { padding-left: 0.75em; padding-right: 0.75em; }
-  .top { gap: 0.6rem; }
-}
-@media (min-width: 801px) and (max-width: 2000px) {
-  #tabs .tab { padding-left: 0.6em; padding-right: 0.6em; gap: 0.35em; }
-  /* The less used sections as icons, named when open (and as a tooltip). */
-  #tabs .tab.compact:not(.active) .tab-text { display: none; }
-}
+/* The menu does not fit (common.js fitTabs): the less used sections as
+   icons, named when open and as a tooltip. */
+#tabs.tight .tab.compact:not(.active) > .icon { display: block; }
 #tabs.tight .tab.compact:not(.active) .tab-text { display: none; }
 
 /* A few choices (a recording in progress: from the start or live). */

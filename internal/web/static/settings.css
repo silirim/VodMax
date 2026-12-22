@@ -85,7 +85,7 @@ b.bad { background: var(--bad-soft); }
    never leaves the left column empty. */
 .side { position: sticky; top: var(--side-top, 1.5rem); align-self: start; }
 .side h1 { margin: 0.9rem 0 1.2rem; font-size: var(--t-xl); font-weight: 800; }
-.side-back { display: inline-flex; align-items: center; gap: 0.45em; padding: 0.4em 0.9em 0.4em 0.6em; margin-left: -0.6em; color: var(--soft); text-decoration: none; border-radius: var(--r-pill); }
+.side-back { display: inline-flex; align-items: center; gap: 0.45em; padding: 0.4em 0.9em 0.4em 0.6em; margin-left: -0.6em; color: var(--soft); text-decoration: none; border-radius: var(--r-btn); }
 .side-back:hover { color: var(--text); }
 .side-back:focus { color: var(--ink); background: var(--focus); outline: none; box-shadow: var(--glow); }
 
@@ -270,7 +270,7 @@ html[data-accent="grafite"] .look-toggle[aria-checked="true"] .switch::after { b
 }
 /* Segmented control: ui.css chips on a track; only the chosen (.active,
    a lighter pill) and the focused (white) option show a fill. */
-.segmented { display: inline-flex; flex: none; flex-wrap: nowrap; gap: 2px; padding: 3px; background: rgba(255, 255, 255, 0.06); border: 1px solid var(--line); border-radius: var(--r-pill); }
+.segmented { display: inline-flex; flex: none; flex-wrap: nowrap; gap: 2px; padding: 3px; background: rgba(255, 255, 255, 0.06); border: 1px solid var(--line); border-radius: var(--r-btn); }
 .segmented .chip:not(.active):not(:focus) { background: none; border-color: transparent; }
 .segmented .chip.active { font-weight: 600; }
 /* Accent swatches: a round sample of each gradient, its name under it. */
