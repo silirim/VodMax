@@ -121,8 +121,8 @@ const fromEntries = (pairs) => pairs.reduce((o, [k, v]) => { o[k] = v; return o;
       el("div", { className: "buttons" }, go, later)));
   }
 
-  function open(view) {
-    if (!leaveAsked()) return;
+  async function open(view) {
+    if (!await leaveAsked()) return;
     state.view = view;
     history.replaceState(null, "", "?view=" + view);
     render().then(() => { if (phone.matches) window.scrollTo(0, 0); });
@@ -145,16 +145,20 @@ const fromEntries = (pairs) => pairs.reduce((o, [k, v]) => { o[k] = v; return o;
     for (const i of f.querySelectorAll("[data-changed]")) delete i.dataset.changed;
   }, true);
   const unsaved = () => document.querySelector("main [data-changed]") !== null;
-  const leaveAsked = () => {
-    if (!unsaved() || !confirm(t("Ci sono modifiche non salvate. Uscire lo stesso?"))) return !unsaved();
+  const leaveAsked = async () => {
+    if (!unsaved()) return true;
+    if (!await window.VodMax.ask(t("Ci sono modifiche non salvate. Uscire lo stesso?"))) return false;
     for (const i of document.querySelectorAll("main [data-changed]")) delete i.dataset.changed;
     return true;
   };
   document.addEventListener("click", (e) => { // the "Menu" link
-    if (e.target.closest(".side-back") && !leaveAsked()) e.preventDefault();
+    const link = e.target.closest(".side-back");
+    if (!link || !unsaved()) return;
+    e.preventDefault();
+    leaveAsked().then((ok) => { if (ok) location.href = link.href; });
   }, true);
 
-  function back() {
+  async function back() {
     // An open folder picker closes first; changes not saved are asked about.
     const picker = document.querySelector(".picker-panel");
     if (picker && picker.close) { picker.close(); return; }
@@ -162,7 +166,7 @@ const fromEntries = (pairs) => pairs.reduce((o, [k, v]) => { o[k] = v; return o;
     // first; the page is left only from the list.
     const row = document.querySelector(".item.active");
     if (!phone.matches && row && $("content").contains(document.activeElement)) { row.focus(); return; }
-    if (!leaveAsked()) return;
+    if (!await leaveAsked()) return;
     if (phone.matches && state.view) {
       const was = state.view;
       state.view = null;
@@ -400,7 +404,7 @@ const fromEntries = (pairs) => pairs.reduce((o, [k, v]) => { o[k] = v; return o;
       box.append(subscriptionForm(vpns, s));
     });
     const del = button(t("Elimina"), async () => {
-      if (!confirm(t("Eliminare l'abbonamento “{name}” e il suo catalogo? Preferiti e avanzamenti dei suoi titoli andranno persi.", { name: s.name }))) return;
+      if (!await window.VodMax.ask(t("Eliminare l'abbonamento “{name}” e il suo catalogo? Preferiti e avanzamenti dei suoi titoli andranno persi.", { name: s.name }))) return;
       try { await api("DELETE", "/api/v1/subscriptions/" + s.id); flash(t("Abbonamento eliminato")); } catch (e) { flash(e.message); }
       render();
     }, "danger");
@@ -446,7 +450,7 @@ const fromEntries = (pairs) => pairs.reduce((o, [k, v]) => { o[k] = v; return o;
     const scan = ctl.button;
     const edit = button(t("Modifica"), () => { edit.disabled = true; box.append(libraryForm(l)); });
     const del = button(t("Elimina"), async () => {
-      if (!confirm(t("Togliere la raccolta “{name}” da VodMax? I file nella cartella non vengono toccati.", { name: l.name }))) return;
+      if (!await window.VodMax.ask(t("Togliere la raccolta “{name}” da VodMax? I file nella cartella non vengono toccati.", { name: l.name }))) return;
       try { await api("DELETE", "/api/v1/subscriptions/" + l.id); flash(t("Raccolta tolta")); } catch (e) { flash(e.message); }
       render();
     }, "danger");
@@ -713,7 +717,7 @@ const fromEntries = (pairs) => pairs.reduce((o, [k, v]) => { o[k] = v; return o;
     }, v.running ? "" : "primary");
     const edit = button(t("Modifica"), () => { edit.disabled = true; box.append(vpnForm(v)); });
     const del = button(t("Elimina"), async () => {
-      if (!confirm(t("Eliminare la VPN “{name}”?", { name: v.name }))) return;
+      if (!await window.VodMax.ask(t("Eliminare la VPN “{name}”?", { name: v.name }))) return;
       try { await api("DELETE", "/api/v1/vpn/" + v.id); flash(t("VPN eliminata")); } catch (e) { flash(e.message); }
       render();
     }, "danger");
@@ -1243,7 +1247,7 @@ const fromEntries = (pairs) => pairs.reduce((o, [k, v]) => { o[k] = v; return o;
     if (local.engine_installed || local.models.some((m) => m.installed)) {
       parts.push(el("p", { className: "note" }, t("Il modello resta in memoria solo mentre lo usi e si spegne dopo 10 minuti senza richieste.")),
         el("div", { className: "buttons" }, button(t("Rimuovi l'assistente integrato"), async () => {
-          if (!confirm(t("Cancellare motore e modelli scaricati? Lo spazio torna libero."))) return;
+          if (!await window.VodMax.ask(t("Cancellare motore e modelli scaricati? Lo spazio torna libero."))) return;
           try { await api("DELETE", "/api/v1/settings/assistant/local"); flash(t("Assistente integrato rimosso")); render(); assistantPromo(); }
           catch (e) { flash(e.message); }
         }, "danger")));
@@ -1346,7 +1350,7 @@ const fromEntries = (pairs) => pairs.reduce((o, [k, v]) => { o[k] = v; return o;
         row(t("Playlist M3U"), o.links.playlist, t("TiviMate, Kodi (PVR IPTV Simple), VLC, o Jellyfin come sintonizzatore M3U.")),
         row(t("Guida XMLTV"), o.links.guide, t("La guida dei canali della playlist, per le app che la chiedono a parte.")));
       const renew = button(t("Cambia la chiave"), async () => {
-        if (!confirm(t("Gli indirizzi attuali smettono di funzionare: le app andranno configurate di nuovo. Continuare?"))) return;
+        if (!await window.VodMax.ask(t("Gli indirizzi attuali smettono di funzionare: le app andranno configurate di nuovo. Continuare?"))) return;
         try { await api("PUT", "/api/v1/settings/output", { enabled: true, new_key: true }); flash(t("Chiave cambiata")); render(); }
         catch (e) { flash(e.message); }
       });
@@ -1448,7 +1452,7 @@ const fromEntries = (pairs) => pairs.reduce((o, [k, v]) => { o[k] = v; return o;
   }
 
   async function restoreFrom(send) {
-    if (!confirm(t("Il ripristino sostituisce abbonamenti, VPN, regole, preferiti, avanzamenti e registrazioni programmate con quelli del backup. " +
+    if (!await window.VodMax.ask(t("Il ripristino sostituisce abbonamenti, VPN, regole, preferiti, avanzamenti e registrazioni programmate con quelli del backup. " +
       "Prima viene fatta una copia automatica dello stato attuale. Continuare?"))) return;
     try {
       await send();
@@ -1534,7 +1538,7 @@ const fromEntries = (pairs) => pairs.reduce((o, [k, v]) => { o[k] = v; return o;
         render();
       });
       const del = button(t("Elimina"), async () => {
-        if (!confirm(t("Eliminare la guida “{name}” e i suoi programmi?", { name: g.name }))) return;
+        if (!await window.VodMax.ask(t("Eliminare la guida “{name}” e i suoi programmi?", { name: g.name }))) return;
         try { await api("DELETE", "/api/v1/guide/sources/" + g.id); } catch (e) { flash(e.message); }
         render();
       }, "danger");
@@ -1573,7 +1577,7 @@ const fromEntries = (pairs) => pairs.reduce((o, [k, v]) => { o[k] = v; return o;
         el("span", {}, "PIN ", el("b", {}, p.has_pin ? t("sì") : t("no")))));
       const edit = button(t("Modifica"), () => { edit.disabled = true; box.append(profileForm(p)); });
       const del = button(t("Elimina"), async () => {
-        if (!confirm(t("Eliminare il profilo “{name}” con i suoi preferiti e i suoi avanzamenti?", { name: p.name }))) return;
+        if (!await window.VodMax.ask(t("Eliminare il profilo “{name}” con i suoi preferiti e i suoi avanzamenti?", { name: p.name }))) return;
         try { await api("DELETE", "/api/v1/profiles/" + p.id); flash(t("Profilo eliminato")); } catch (e) { flash(e.message); }
         render();
       }, "danger");
@@ -1640,7 +1644,7 @@ const fromEntries = (pairs) => pairs.reduce((o, [k, v]) => { o[k] = v; return o;
       };
       return el("tr", {}, el("td", { className: "name" }, d.name), el("td", {}, d.last_seen ? when(d.last_seen) : t("mai")), el("td", {}, sel),
         el("td", {}, button(t("Revoca"), async () => {
-          if (!confirm(t("Revocare “{name}”? Dovrà essere abbinato di nuovo.", { name: d.name }))) return;
+          if (!await window.VodMax.ask(t("Revocare “{name}”? Dovrà essere abbinato di nuovo.", { name: d.name }))) return;
           try { await api("DELETE", "/api/v1/devices/" + d.id); flash(t("Dispositivo revocato")); } catch (e) { flash(e.message); }
           render();
         }, "danger")));

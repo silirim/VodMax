@@ -645,6 +645,10 @@ body.with-panel #server-problems { display: none; }
 .panel h1, .dialog h1 { margin: 0 0 0.5rem; font-size: var(--t-xl); }
 .dialog { text-align: center; }
 .dialog-buttons { display: flex; justify-content: center; gap: var(--s2); margin: var(--s4) 0 var(--s2); }
+/* VodMax.ask: over everything, the player and the setup panels too. */
+.ask { position: fixed; top: 50%; left: 50%; z-index: 31; transform: translate(-50%, -50%); width: min(90vw, 36rem); max-height: 92vh; overflow-y: auto; box-sizing: border-box; }
+.ask p { margin: 0 0 var(--s2); font-size: var(--t-l); font-weight: 600; white-space: pre-line; overflow-wrap: anywhere; word-break: break-word; }
+.ask-scrim { z-index: 30; }
 .setup-panel {
   position: fixed;
   top: 50%;

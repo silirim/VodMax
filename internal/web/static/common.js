@@ -36,7 +36,7 @@ window.VodMax = (() => {
         .then((r) => (r.ok ? r.json() : null)).catch(() => null);
       const [cur, next] = await Promise.all([me(now), me(link)]);
       if (!next) return false; // the link opens nothing: keep this device
-      if (cur && !confirm(t("Questo link abbina il browser al dispositivo «{link}» al posto di «{current}». Sostituirlo?",
+      if (cur && !await ask(t("Questo link abbina il browser al dispositivo «{link}» al posto di «{current}». Sostituirlo?",
         { link: next.device.name, current: cur.device.name }))) return false;
     }
     store.set("token", link);
@@ -62,7 +62,7 @@ window.VodMax = (() => {
     const now = token();
     const cur = now && await fetch("/api/v1/me", { headers: { Authorization: "Bearer " + now } })
       .then((r) => (r.ok ? r.json() : null)).catch(() => null);
-    if (cur && !confirm(t("Questo accesso con l'account di casa sostituisce il dispositivo «{current}» di questo browser. Continuare?",
+    if (cur && !await ask(t("Questo accesso con l'account di casa sostituisce il dispositivo «{current}» di questo browser. Continuare?",
       { current: cur.device.name }))) return;
     try {
       const res = await fetch("/api/v1/sso/claim", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code }) });
@@ -133,6 +133,47 @@ window.VodMax = (() => {
     e.append(...children.filter((c) => c !== null && c !== undefined));
     return e;
   };
+
+  // A question of our own instead of confirm() and alert(): LG advises
+  // against the browser's dialogs in webOS apps, where the remote may not
+  // reach their buttons. Resolves to true on Yes; note: only an OK button.
+  function ask(text, note) {
+    return new Promise((resolve) => {
+      const from = document.activeElement, nativeBack = window.VodMaxNativeBack;
+      const yes = el("button", { type: "button" }, note ? "OK" : t("Sì"));
+      const no = note ? null : el("button", { type: "button" }, t("Annulla"));
+      const buttons = no ? [yes, no] : [yes];
+      const scrim = el("div", { className: "scrim ask-scrim" });
+      const box = el("section", { className: "panel dialog ask" }, el("p", {}, text), el("div", { className: "dialog-buttons" }, ...buttons));
+      box.setAttribute("role", "alertdialog");
+      const close = (answer) => {
+        window.removeEventListener("keydown", keys, true);
+        window.VodMaxNativeBack = nativeBack;
+        scrim.remove();
+        box.remove();
+        if (from && document.body.contains(from)) from.focus({ preventScroll: true });
+        resolve(answer);
+      };
+      // Before every handler of the page: the keys belong to the question.
+      const keys = (e) => {
+        const key = keyOf(e), i = buttons.indexOf(document.activeElement);
+        e.stopImmediatePropagation();
+        e.preventDefault();
+        if (key === "Back" || key === "Backspace") close(false);
+        else if ((key === "OK" || key === " ") && !e.repeat) close(i < 0 ? false : buttons[i] === yes);
+        else if (key === "ArrowLeft" || key === "ArrowUp") buttons[0].focus();
+        else if (key === "ArrowRight" || key === "ArrowDown") buttons[buttons.length - 1].focus();
+        else if (key === "Tab") buttons[(i + 1) % buttons.length].focus();
+      };
+      window.addEventListener("keydown", keys, true);
+      window.VodMaxNativeBack = () => { close(false); return true; };
+      yes.onclick = () => close(true);
+      if (no) no.onclick = () => close(false);
+      scrim.onclick = () => close(false);
+      document.body.append(scrim, box);
+      yes.focus();
+    });
+  }
 
   // Asks for the admin token (the server's master key, file admin.token).
   function askToken(message) {
@@ -260,7 +301,7 @@ window.VodMax = (() => {
         store.set("profile", r.profile_token);
         location.reload();
       } catch (e) {
-        if (msg) msg.textContent = e.message; else alert(e.message);
+        if (msg) msg.textContent = e.message; else ask(e.message, true);
       }
     }
   }
@@ -765,18 +806,19 @@ window.VodMax = (() => {
   // asks; the launcher asks too, this covers a TV that forgets on navigation.
   try {
     ["ColorF0Red", "ColorF1Green", "ColorF2Yellow", "ColorF3Blue", "ChannelUp", "ChannelDown",
-      "MediaPlayPause", "MediaPlay", "MediaPause", "MediaStop", "Info", "Guide"]
+      "MediaPlayPause", "MediaPlay", "MediaPause", "MediaStop", "MediaRewind", "MediaFastForward", "Info", "Guide"]
       .forEach((k) => window.tizen.tvinputdevice.registerKey(k));
   } catch { /* not Tizen, or the page has no Tizen API */ }
 
   // Remote control keys of browsers, LG webOS, Samsung Tizen and Android TV.
   function keyOf(e) {
     const byCode = { 10009: "Back", 33: "ChannelUp", 34: "ChannelDown", 403: "Red", 404: "Green", 405: "Yellow", 406: "Blue",
-      457: "Info", 458: "Guide", 461: "Back", 427: "ChannelUp", 428: "ChannelDown", 415: "Play", 19: "Pause", 413: "Stop" };
+      457: "Info", 458: "Guide", 461: "Back", 427: "ChannelUp", 428: "ChannelDown", 415: "Play", 19: "Pause", 413: "Stop", 412: "Rewind", 417: "FastForward" };
     if (byCode[e.keyCode]) return byCode[e.keyCode];
     const byKey = { PageUp: "ChannelUp", PageDown: "ChannelDown", ColorF0Red: "Red", ColorF1Green: "Green",
       ColorF2Yellow: "Yellow", ColorF3Blue: "Blue", Escape: "Back", BrowserBack: "Back", GoBack: "Back", Enter: "OK",
-      MediaPlayPause: "PlayPause", MediaPlay: "Play", MediaPause: "Pause", MediaStop: "Stop" };
+      MediaPlayPause: "PlayPause", MediaPlay: "Play", MediaPause: "Pause", MediaStop: "Stop",
+      MediaRewind: "Rewind", MediaFastForward: "FastForward" };
     return byKey[e.key] || e.key;
   }
 
@@ -1076,5 +1118,10 @@ window.VodMax = (() => {
   const copier = native && ["copyTarget", "copy", "copies", "chooseFolder", "cancelCopy"].every((m) => typeof native[m] === "function") ? native : null;
   const copyTarget = () => (copier ? String(copier.copyTarget() || "") : "");
 
-  return { look: window.VodMaxLook, holdKeyboard, countryName, proposeCountry, native, copier, copyTarget, newerVersion, appUpdate, updateApp, setAmbient, bottomNav, closeSheet, sheetOpen, label, channelArt, store, viewer, token, authHeaders, withToken, askToken, showProfiles, me, api, keyOf, clock, hhmm, tsPlayer, hlsPlayer, volume, watchStatus };
+  // The LG and Samsung apps: like the Android one, they stay alive behind
+  // the TV's Home, and the page must let the provider's connection go.
+  const webOS = /Web0S|webOS/.test(navigator.userAgent);
+  const tvApp = Boolean(native) || webOS || /Tizen/.test(navigator.userAgent);
+
+  return { look: window.VodMaxLook, ask, webOS, tvApp, holdKeyboard, countryName, proposeCountry, native, copier, copyTarget, newerVersion, appUpdate, updateApp, setAmbient, bottomNav, closeSheet, sheetOpen, label, channelArt, store, viewer, token, authHeaders, withToken, askToken, showProfiles, me, api, keyOf, clock, hhmm, tsPlayer, hlsPlayer, volume, watchStatus };
 })();

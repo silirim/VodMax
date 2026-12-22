@@ -705,7 +705,7 @@
       el("span", { className: "sub" }, (onAir ? t("In onda ora") : hhmm(p.start)) + " · " + p.channel), why);
     card.onclick = async () => {
       if (onAir && !record) { location.href = "/tv.html?channel=" + p.channel_id; return; }
-      if (!confirm(t("Registrare “{title}” alle {time} su {channel}?", { title: p.title, time: hhmm(p.start), channel: p.channel }))) return;
+      if (!await window.VodMax.ask(t("Registrare “{title}” alle {time} su {channel}?", { title: p.title, time: hhmm(p.start), channel: p.channel }))) return;
       try {
         await api("POST", "/api/v1/recordings", { channel_id: p.channel_id, start: p.start, stop: p.stop, title: p.title, from_guide: true });
         flash(t("Registrazione programmata"));
@@ -987,7 +987,7 @@
       const act = (label, method, path) => {
         const b = el("button", { className: "focusable small" + (method === "DELETE" ? " danger" : "") }, label);
         b.onclick = async () => {
-          if (method === "DELETE" && !confirm(t("Eliminare “{title}” e il suo file?", { title: d.title }))) return;
+          if (method === "DELETE" && !await window.VodMax.ask(t("Eliminare “{title}” e il suo file?", { title: d.title }))) return;
           try { await api(method, path); render(); } catch (e) { flash(e.message); }
         };
         buttons.append(b);
@@ -1051,7 +1051,7 @@
       };
       const del = el("button", { className: "small danger focusable" }, t("Elimina"));
       del.onclick = async () => {
-        if (!confirm(t("Eliminare la regola “{name}”? Le registrazioni già fatte restano; quelle in programma vengono tolte.", { name: r.name }))) return;
+        if (!await window.VodMax.ask(t("Eliminare la regola “{name}”? Le registrazioni già fatte restano; quelle in programma vengono tolte.", { name: r.name }))) return;
         try { await api("DELETE", "/api/v1/recording-rules/" + r.id); render(); } catch (e) { flash(e.message); }
       };
       box.append(el("div", { className: "actions" }, edit, toggle, del));
@@ -1207,14 +1207,14 @@
   async function deleteRecording(id, status) {
     const ask = status === "recording" ? t("Interrompere la registrazione ed eliminare quanto registrato finora?")
       : status === "scheduled" ? t("Annullare la registrazione in programma?") : t("Eliminare la registrazione?");
-    if (!confirm(ask)) return;
+    if (!await window.VodMax.ask(ask)) return;
     try { await api("DELETE", "/api/v1/recordings/" + id); flash(status === "scheduled" ? t("Registrazione annullata") : t("Registrazione eliminata")); render(); }
     catch (e) { flash(e.message); }
   }
 
   // Ends a recording in progress now; what has been recorded stays.
   async function stopRecording(id) {
-    if (!confirm(t("Fermare la registrazione? Quanto registrato finora resta da guardare."))) return;
+    if (!await window.VodMax.ask(t("Fermare la registrazione? Quanto registrato finora resta da guardare."))) return;
     flash(t("Fermo la registrazione…"));
     try { await api("POST", "/api/v1/recordings/" + id + "/stop"); flash(t("Registrazione fermata")); render(); }
     catch (e) { flash(e.message); }
@@ -1457,8 +1457,8 @@
         going ? el("span", { className: "bar" }, el("div", { style: "width:" + Math.min(100, c.percent || 0) + "%" })) : null));
       const b = el("button", { className: "focusable small" + (kept ? "" : " danger") });
       window.VodMax.label(b, kept ? "check" : "x", kept ? t("Togli") : t("Annulla"));
-      b.onclick = () => {
-        if (!kept && !confirm(t("Annullare la copia di “{title}”? Il pezzo già copiato si cancella.", { title: c.title || c.name }))) return;
+      b.onclick = async () => {
+        if (!kept && !await window.VodMax.ask(t("Annullare la copia di “{title}”? Il pezzo già copiato si cancella.", { title: c.title || c.name }))) return;
         copier.cancelCopy(String(c.id));
         if (kept) flash(t("Riga tolta: il file copiato resta"));
         redrawCopies();
@@ -1660,8 +1660,8 @@
         ? await api("POST", "/api/v1/catchup/" + id + "/session", { viewer, ...state.catchup })
         // The only connection is busy on another device (409): asked
         // first, then taken over, once.
-        : await vodSession(ask).catch((e) => {
-          if (my !== playSeq || e.status !== 409 || !confirm(t("La connessione dell'abbonamento è in uso su un altro dispositivo. Prendere il controllo?"))) throw e;
+        : await vodSession(ask).catch(async (e) => {
+          if (my !== playSeq || e.status !== 409 || !await window.VodMax.ask(t("La connessione dell'abbonamento è in uso su un altro dispositivo. Prendere il controllo?")) || my !== playSeq) throw e;
           forced = true;
           return vodSession({ ...ask, force: true });
         });
@@ -2050,7 +2050,9 @@
       return;
     }
     if (status === 409) {
-      if (confirm(t("La connessione dell'abbonamento è in uso su un altro dispositivo. Prendere il controllo?"))) load(at, true);
+      const take = await window.VodMax.ask(t("La connessione dell'abbonamento è in uso su un altro dispositivo. Prendere il controllo?"));
+      if (state.play !== p) return;
+      if (take) load(at, true);
       else stopPlayback(true);
       return;
     }
@@ -2405,8 +2407,10 @@
       return;
     }
     if (code === 409) {
-      if (confirm(t("La connessione dell'abbonamento è in uso su un altro dispositivo. Prendere il controllo?"))) openTS(position(), true);
-      else stopPlayback(true);
+      window.VodMax.ask(t("La connessione dell'abbonamento è in uso su un altro dispositivo. Prendere il controllo?")).then((take) => {
+        if (state.play !== p) return;
+        if (take) openTS(position(), true); else stopPlayback(true);
+      });
       return;
     }
     diag("ts-error", { type, detail, code, msg: info && info.msg });
@@ -2546,6 +2550,7 @@
         OK: toggle, PlayPause: toggle, " ": toggle,
         Play: () => { if (state.play && (state.play.ts ? state.play.ts.paused : video.paused)) toggle(); },
         Pause: () => { if (state.play && !(state.play.ts ? state.play.ts.paused : video.paused)) toggle(); },
+        Rewind: () => seek(-10), FastForward: () => seek(30),
         ArrowLeft: () => seek(-10), ArrowRight: () => seek(30), ArrowUp: showBar, ArrowDown: showBar,
         Back: () => stopPlayback(true), Stop: () => stopPlayback(true), Backspace: () => stopPlayback(true),
       }[key];
@@ -2683,6 +2688,8 @@
   });
 
   addEventListener("pagehide", () => saveProgress());
+  // A TV app sent behind the Home may be closed there without a pagehide.
+  document.addEventListener("visibilitychange", () => { if (document.hidden) saveProgress(); });
   // From the TV ("from the start") or the guide ("watch again"):
   // /?catchup=CHANNEL&start=…&stop=…&title=…&back=…
   const asked = new URLSearchParams(location.search);

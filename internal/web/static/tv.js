@@ -304,12 +304,12 @@
   }
   addEventListener("pagehide", () => { if (state.buffer) navigator.sendBeacon(state.buffer.stop); });
 
-  // The Android app in the background (Home, standby, another app): the page
+  // A TV or phone app in the background (Home, standby, another app): the page
   // goes on loading and would hold the provider's connection with nobody
   // watching. The channel stops and is tuned again on return. In the small
   // window the page stays visible; a channel paused by the viewer keeps its
   // buffer.
-  if (window.VodMax.native) {
+  if (window.VodMax.tvApp) {
     let left = false;
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) {
@@ -772,6 +772,8 @@
   // Full screen where the browser allows it (phones, PCs); the TV app
   // already fills the screen.
   $("ctl-full").hidden = !(document.fullscreenEnabled && document.documentElement.requestFullscreen) || /Web0S|webOS/.test(navigator.userAgent);
+  // LG plays one video at a time: no Multiview there.
+  if (window.VodMax.webOS) document.querySelector('[data-action="multiview"]').hidden = true;
   window.VodMax.volume($("video"), $("ctl-volume"), showControls);
   document.addEventListener("fullscreenchange", () => {
     const full = Boolean(document.fullscreenElement);
@@ -949,12 +951,12 @@
   function keyOf(e) {
     const byCode = { 10009: "Back", 33: "ChannelUp", 34: "ChannelDown", 403: "Red", 404: "Green", 405: "Yellow", 406: "Blue",
       457: "Info", 458: "Guide", 461: "Back", 427: "ChannelUp", 428: "ChannelDown",
-      415: "Play", 19: "Pause", 10252: "PlayPause", 179: "PlayPause", 93: "Info" };
+      415: "Play", 19: "Pause", 413: "Stop", 412: "Rewind", 417: "FastForward", 10252: "PlayPause", 179: "PlayPause", 93: "Info" };
     if (byCode[e.keyCode]) return byCode[e.keyCode];
     const byKey = { PageUp: "ChannelUp", PageDown: "ChannelDown", "+": "ChannelUp", "-": "ChannelDown",
       ColorF0Red: "Red", ColorF1Green: "Green", ColorF2Yellow: "Yellow", ColorF3Blue: "Blue",
       Escape: "Back", Backspace: "Back", BrowserBack: "Back", GoBack: "Back", Enter: "OK",
-      MediaPlayPause: "PlayPause", MediaPlay: "Play", MediaPause: "Pause", ContextMenu: "Info", Info: "Info",
+      MediaPlayPause: "PlayPause", MediaPlay: "Play", MediaPause: "Pause", MediaStop: "Stop", MediaRewind: "Rewind", MediaFastForward: "FastForward", ContextMenu: "Info", Info: "Info",
       f: "Yellow", F: "Yellow", p: "Red", P: "Red", i: "Info", I: "Info", g: "Green", G: "Green", r: "Blue", R: "Blue", e: "Guide", E: "Guide" };
     return byKey[e.key] || e.key;
   }
@@ -1115,8 +1117,9 @@
         case "Blue": record(state.browse !== null ? state.channels[state.browse] : state.current); break;
         case "Info": showBanner(state.current, false); focusControls(); break;
         case " ": case "PlayPause": case "Play": case "Pause": playKey(key); break;
-        case "ArrowLeft": actions.back10(); break;
-        case "ArrowRight": actions.fwd30(); break;
+        case "ArrowLeft": case "Rewind": actions.back10(); break;
+        case "ArrowRight": case "FastForward": actions.fwd30(); break;
+        case "Stop": actions.menu(); break;
         default: handled = false;
       }
     }
