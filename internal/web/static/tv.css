@@ -36,39 +36,43 @@ video {
   width: min(90vw, 34rem);
 }
 
-/* Banner: the set-top box info bar, dark glass over the picture at the
-   bottom left: number, logo tile, what is on, how far it is, what follows. */
+/* Banner: the set-top box info bar across the bottom: number, logo, what is
+   on, how far it is, what follows. The picture shows through: a shade that
+   fades upwards, no box (decision 0060). The same under the timeline. */
+.banner.glass-dark, .timeline.glass-dark {
+  background: linear-gradient(0deg, rgba(0, 0, 0, 0.82), rgba(0, 0, 0, 0.55) 55%, rgba(0, 0, 0, 0));
+  border: 0; border-radius: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none;
+}
 .banner {
   position: absolute;
-  left: var(--safe);
-  bottom: 5vh;
+  left: 0;
+  right: 0;
+  bottom: 0;
   display: flex;
   align-items: center;
   gap: var(--s5);
-  width: 60vw;
-  max-width: calc(100vw - 2 * var(--safe));
-  padding: var(--s5) var(--s6) var(--s5) var(--s5);
+  padding: 7rem var(--safe) 6vh;
 }
 /* Browsing other channels (not tuned yet): the accent says "not this one". */
-.banner.browsing { border-color: var(--accent); }
-.banner .number { flex: none; min-width: 2ch; font-size: var(--t-3xl); font-weight: 800; line-height: 1; letter-spacing: -0.02em; text-align: center; }
+.banner.browsing .number { color: var(--accent); }
+.banner .number { flex: none; min-width: 2ch; font-size: 4.2rem; font-weight: 300; line-height: 1; letter-spacing: -0.02em; text-align: center; }
 .banner .logo {
   flex: none; display: flex; align-items: center; justify-content: center; overflow: hidden;
-  width: 4rem; height: 4rem;
-  background: rgba(255, 255, 255, 0.08); border: 1px solid var(--glass-line); border-radius: var(--r-s);
-  box-shadow: inset 0 1px 0 var(--glass-hi), var(--shadow-s);
+  width: 6rem; height: 6rem;
+  background: rgba(255, 255, 255, 0.1); border-radius: var(--r-s);
 }
 .banner .logo .ch-art { width: 100%; height: 100%; }
 .banner .logo img.ch-art { padding: var(--s2); }
 .banner .logo .ch-art.mono { font-size: var(--t-l); border-radius: 0; }
 .banner .info { flex: 1 1 auto; min-width: 0; }
-.banner .head { display: flex; align-items: center; gap: var(--s2); color: var(--soft); font-weight: 600; }
+.banner .head { display: flex; align-items: center; gap: var(--s2); color: var(--text); font-weight: 600; }
+.banner, .timeline { text-shadow: var(--text-shadow); } /* readable on a bright picture too */
 .banner .head .name, .banner .title, .banner .next { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .banner .badge { position: static; }
-.banner .title { margin-top: 0.1em; font-size: var(--t-xl); font-weight: 700; line-height: 1.2; letter-spacing: -0.02em; }
+.banner .title { margin-top: 0.1em; font-size: var(--t-2xl); font-weight: 300; line-height: 1.2; letter-spacing: -0.035em; }
 .banner .time { margin-top: var(--s1); color: var(--soft); }
-.banner .progress-row { display: flex; align-items: center; gap: var(--s3); margin: var(--s2) 0 var(--s1); color: var(--soft); font-size: var(--t-s); }
-.banner .progress { flex: 1 1 auto; height: 4px; overflow: hidden; background: rgba(255, 255, 255, 0.18); border-radius: var(--r-pill); }
+.banner .progress-row { display: flex; align-items: center; gap: var(--s3); margin: var(--s3) 0; color: var(--text); font-size: var(--t-s); }
+.banner .progress { flex: 1 1 auto; height: 8px; overflow: hidden; background: rgba(255, 255, 255, 0.18); border-radius: var(--r-pill); }
 .banner .progress div { height: 100%; width: 0; background: var(--accent-grad); border-radius: inherit; }
 .banner .next { color: var(--soft); }
 .banner .next b { color: var(--text); font-weight: 600; }
@@ -211,20 +215,20 @@ body.controls-on .banner { display: none; }
    rewound, where the picture is. A pill track in layers: aired (faint),
    in the buffer (lighter), watched up to here (accent), the white knob. */
 .timeline {
-  position: absolute; left: calc(var(--safe) / 2); right: calc(var(--safe) / 2); bottom: 5vh;
-  padding: var(--s4) var(--s5) var(--s3);
+  position: absolute; left: 0; right: 0; bottom: 0;
+  padding: 7rem var(--safe) 6vh;
 }
 .tl-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s4); }
-.tl-title { min-width: 0; overflow: hidden; font-size: var(--t-l); font-weight: 700; letter-spacing: -0.01em; white-space: nowrap; text-overflow: ellipsis; }
+.tl-title { min-width: 0; overflow: hidden; font-size: var(--t-2xl); font-weight: 300; line-height: 1.2; letter-spacing: -0.035em; white-space: nowrap; text-overflow: ellipsis; }
 .tl-state { flex: none; display: inline-flex; align-items: center; gap: 0.45em; color: var(--soft); font-weight: 600; }
 /* Live: a red dot, as on the remote's record key. */
 .tl-state:not(.behind)::before { content: ""; width: 0.55em; height: 0.55em; border-radius: 50%; background: var(--rec); box-shadow: 0 0 0 3px rgba(255, 77, 79, 0.25); }
 .tl-state.behind { color: var(--accent); }
 .tl-bar { position: relative; padding: var(--s3) 0; cursor: pointer; touch-action: none; }
-.tl-track { position: relative; height: 0.35rem; background: rgba(255, 255, 255, 0.12); border-radius: var(--r-pill); }
-.tl-bar:hover .tl-track { height: 0.55rem; margin-top: -0.1rem; }
+.tl-track { position: relative; height: 0.5rem; background: rgba(255, 255, 255, 0.22); border-radius: var(--r-pill); }
+.tl-bar:hover .tl-track { height: 0.7rem; margin-top: -0.1rem; }
 .tl-track > div { position: absolute; top: 0; bottom: 0; left: 0; border-radius: var(--r-pill); }
-#tl-aired { background: rgba(255, 255, 255, 0.2); }
+#tl-aired { background: rgba(255, 255, 255, 0.18); }
 #tl-buffer { background: rgba(255, 255, 255, 0.36); }
 #tl-fill { background: var(--accent-grad); }
 #tl-pos { top: 50%; bottom: auto; width: 1rem; height: 1rem; margin: -0.5rem 0 0 -0.5rem; background: #fff; border-radius: 50%; box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.22), 0 2px 8px rgba(0, 0, 0, 0.5); }
@@ -265,8 +269,7 @@ body.controls-on .banner { display: none; }
   /* The top row: three small glass pills (no blur). */
   .controls [data-action="menu"], .controls [data-action="guide"], .controls [data-action="list"] {
     flex-direction: row; gap: var(--s2); padding: var(--s2) var(--s4); border-radius: var(--r-btn);
-    background-color: rgba(255, 255, 255, 0.1); background-image: var(--glass-sheen), var(--control-base);
-    border: 1px solid var(--glass-line); box-shadow: inset 0 1px 0 var(--glass-hi); text-shadow: none;
+    background-color: rgba(255, 255, 255, 0.1); background-image: var(--control-base);  text-shadow: none;
   }
   .controls [data-action="menu"] .icon, .controls [data-action="guide"] .icon, .controls [data-action="list"] .icon { width: 1.25rem; height: 1.25rem; }
   .controls [data-action="menu"] { grid-area: 1 / 1 / 2 / 5; justify-self: start; }
@@ -279,8 +282,8 @@ body.controls-on .banner { display: none; }
   /* The big pause: a lit glass disc. */
   .controls #ctl-toggle {
     width: 4.8rem; height: 4.8rem; justify-content: center; padding: 0; border-radius: 50%;
-    background-color: rgba(255, 255, 255, 0.16); background-image: var(--glass-sheen), var(--control-base);
-    border: 1px solid var(--glass-line); box-shadow: inset 0 1px 0 var(--glass-hi), var(--shadow-s);
+    background-color: rgba(255, 255, 255, 0.16); background-image: var(--control-base);
+
   }
   .controls #ctl-toggle:focus, .controls #ctl-toggle:hover { background-color: rgba(255, 255, 255, 0.24); }
   .controls #ctl-toggle .icon { width: 2.2rem; height: 2.2rem; }
@@ -324,12 +327,12 @@ body.controls-on .banner { display: none; }
 /* Phone: the info bar across the width, smaller number and tile, the
    badges in a row under the text. */
 @media (max-width: 700px) {
-  .banner { left: var(--s4); right: var(--s4); bottom: calc(var(--s4) + env(safe-area-inset-bottom)); flex-wrap: wrap; align-items: flex-start; gap: var(--s2) var(--s3); width: auto; max-width: none; padding: var(--s4); }
+  .banner { flex-wrap: wrap; align-items: flex-start; gap: var(--s2) var(--s3); padding: 4rem var(--s4) calc(var(--s5) + env(safe-area-inset-bottom)); }
   .banner .info { flex-basis: 0; } /* beside the number and the tile, not under them */
-  .banner .number { font-size: var(--t-xl); min-width: 0; }
+  .banner .number { font-size: var(--t-2xl); min-width: 0; }
   .banner .logo { width: 3rem; height: 3rem; }
   .banner .logo .ch-art.mono { font-size: var(--t-s); }
-  .banner .title { font-size: var(--t-l); }
+  .banner .title, .tl-title { font-size: var(--t-xl); }
   .banner .side, .banner .badges { flex-direction: row; flex-wrap: wrap; align-items: center; }
   .banner .side { flex-basis: 100%; }
 }
@@ -350,19 +353,19 @@ body.guide-on { --gbar: 2.75rem; }
 .guide-bar {
   grid-column: 1 / -1; display: flex; flex-wrap: nowrap; align-items: center; gap: var(--s1);
   min-width: 0; height: var(--gbar); padding: 0 var(--s1); overflow-x: auto; scrollbar-width: none;
-  font-size: var(--t-s); border-radius: var(--r-pill);
+  font-size: var(--t-s);
 }
 .guide-bar::-webkit-scrollbar { display: none; }
 .guide-bar .tab { color: var(--text); font-weight: 600; white-space: nowrap; }
 .guide-bar .tab:focus { color: var(--ink); } /* ui.css's focus colour, lost to the rule above */
 .guide-bar .guide-nav { flex: 1 1 auto; flex-wrap: nowrap; justify-content: flex-end; gap: var(--s1); }
-.guide-bar .guide-when { flex: 1 1 auto; min-width: 0; padding: 0 var(--s3); color: var(--soft); font-weight: 600; text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.guide-bar .guide-when { flex: none; min-width: 11.5em; padding: 0; color: var(--soft); font-weight: 600; text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .guide-bar .guide-close { margin-left: var(--s2); }
 .guide-overlay .programme-panel { align-self: stretch; }
 .guide-overlay .guide { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 0 var(--safe) 1rem; }
 body.guide-on #video {
   top: calc(var(--s4) + var(--gbar) + var(--s4)); right: var(--safe); bottom: auto; left: auto; width: 28vw; height: 15.75vw; z-index: 6;
-  border: 1px solid var(--glass-line); border-radius: var(--r-s); box-shadow: var(--shadow);
+  border-radius: var(--r-s);
 }
 /* "● 12 · Cinema Club" on the window's bottom left, like the mockup's live tag. */
 .guide-video-label { display: none; }

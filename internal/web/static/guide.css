@@ -3,7 +3,7 @@
 .guide-nav { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; }
 .guide-nav .chip { flex: none; }
 .guide-nav .chip .icon { width: 1.1em; height: 1.1em; }
-.guide-when { flex: none; margin-right: var(--s2); color: var(--soft); font-weight: 600; white-space: nowrap; }
+.guide-when { flex: none; min-width: 11.5em; text-align: center; color: var(--soft); font-weight: 600; white-space: nowrap; }
 
 /* The guide page scrolls inside the grid, so the programme panel (above
    it) and the time scale (sticky at its top) stay in sight. */
@@ -17,32 +17,26 @@ body.guide-page .programme-panel { margin: 0 var(--safe); }
    rows scroll under them, down and, on phones, sideways. Scrolled into
    view, a cell stops past the column, which sits after the page margin
    (--safe) and the surface's hairline. */
-.guide { --name: 14.5rem; --row: 3.6rem; padding-bottom: 4rem; scroll-padding: 3rem 0 0 calc(var(--name) + var(--safe) + 1px); }
-/* The rows on one surface, without blur (the panel above is the floating
-   glass); the sticky parts paint the same colour, opaque, so the rows
-   pass under them. The scale has the surface's side insets: its half
-   hours line up with the rows. */
+.guide { --name: 14.5rem; --row: 4.7rem; padding-bottom: 4rem; scroll-padding: 3.4rem 0 0 calc(var(--name) + var(--safe) + 1px); }
+/* The rows straight on the page, no frame around them (decision 0060);
+   the sticky parts paint the page's colour, so the rows pass under them.
+   The scale has the rows' side insets: its half hours line up with them. */
 .guide-card {
-  --card: linear-gradient(rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.04)), var(--bg);
-  padding: var(--s1) var(--s2) var(--s1) 0; background: var(--card); border: 1px solid var(--glass-line); border-radius: var(--r);
+  --card: var(--bg);
+  padding: 0 var(--s2) var(--s1) 0;
 }
-.guide-head { position: sticky; top: 0; z-index: 3; padding: 0 calc(var(--s2) + 1px) 0.6rem 1px; background: var(--bg); }
+.guide-head { position: sticky; top: 0; z-index: 3; padding: 0 var(--s2) 0.6rem 0; background: var(--bg); }
 .guide-times, .guide-row { display: grid; grid-template-columns: var(--name) 1fr; }
 /* The shadow paints the page margin too: cells scrolled sideways pass
    under the column, not beside it. */
 .guide-times .corner, .guide-row .name { position: -webkit-sticky; position: sticky; left: 0; z-index: 2; background: var(--bg); box-shadow: calc(-1 * var(--safe)) 0 0 var(--bg); }
 .guide-row .name { background: var(--card); }
-.guide-row:first-child .name { border-top-left-radius: calc(var(--r) - 1px); }
-.guide-row:last-child .name { border-bottom-left-radius: calc(var(--r) - 1px); }
-/* Row separators on both parts: scrolled sideways, the column's margin
-   shadow covers the line's. */
-.guide-row + .guide-row > * { border-top: 1px solid rgba(255, 255, 255, 0.06); }
 /* The window's day in the corner, above the channels. */
 .guide-times .corner { display: flex; align-items: center; gap: var(--s2); padding-left: var(--s4); color: var(--soft); font-size: var(--t-s); font-weight: 600; white-space: nowrap; overflow: hidden; }
 .guide-times .corner .icon { flex: none; width: 1.2em; height: 1.2em; }
 .guide-times .scale { position: relative; height: 2.6rem; }
 /* Each half hour: its time at the left of a hairline down the scale. */
-.guide-times .tick { position: absolute; top: 0; bottom: 0; padding-left: 0.45em; color: var(--soft); font-size: var(--t-s); font-weight: 600; line-height: 1.3rem; border-left: 1px solid var(--glass-line); }
+.guide-times .tick { position: absolute; top: 0; bottom: 0; padding-left: 0.45em; color: var(--soft); font-size: var(--t-s); font-weight: 600; line-height: 1.3rem; }
 .now-pill {
   position: absolute; bottom: 0.2rem; z-index: 1; transform: translateX(-50%);
   padding: 0.1em 0.55em; font-size: var(--t-xs); font-weight: 700; line-height: 1.4;
@@ -65,9 +59,9 @@ body.guide-page .programme-panel { margin: 0 var(--safe); }
 .prog {
   position: absolute; top: 0.2rem; bottom: 0.2rem;
   display: flex; flex-direction: column; justify-content: center; gap: 0.1em;
-  padding: 0.25rem 0.6rem; text-align: left; white-space: nowrap;
+  padding: 0.4rem 0.9rem; text-align: left; white-space: nowrap;
   font: inherit; font-size: var(--t-s); line-height: 1.25; color: var(--text);
-  background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: var(--r-xs);
+  background: rgba(255, 255, 255, 0.07); border: 0; border-radius: var(--r-btn);
   box-shadow: inset 3px 0 0 var(--genre, transparent);
   cursor: pointer;
   transition: transform var(--dur) var(--ease), background-color var(--dur), box-shadow var(--dur);
@@ -75,16 +69,16 @@ body.guide-page .programme-panel { margin: 0 var(--safe); }
 /* Title and time follow a sideways scroll (phones): a long programme
    started earlier keeps them in sight past the channel column. */
 .prog .t, .prog small {
-  position: -webkit-sticky; position: sticky; left: calc(var(--name) + 0.6rem);
+  position: -webkit-sticky; position: sticky; left: calc(var(--name) + 0.9rem);
   align-self: flex-start; max-width: 100%; overflow: hidden; text-overflow: ellipsis;
 }
-.prog .t { font-weight: 500; }
+.prog .t { font-size: var(--t-m); font-weight: 500; }
 .prog small { color: var(--soft); font-size: var(--t-s); }
-.prog.on-air { background: rgba(255, 255, 255, 0.12); border-color: rgba(255, 255, 255, 0.12); }
+.prog.on-air { background: rgba(255, 255, 255, 0.15); }
 .prog.on-air .t { font-weight: 700; }
 /* Past: a fainter cell and a grey title, the time still readable (an
    opacity on the whole cell put it below 4.5:1). */
-.prog.past { background-color: rgba(255, 255, 255, 0.035); border-color: rgba(255, 255, 255, 0.05); }
+.prog.past { background-color: rgba(255, 255, 255, 0.035); }
 .prog.past .t { color: var(--soft); }
 .prog .mark { display: inline-block; margin-right: 0.3em; color: var(--accent); vertical-align: -0.12em; }
 .prog .mark .icon { display: block; width: 1em; height: 1em; }
@@ -98,16 +92,14 @@ body.guide-page .programme-panel { margin: 0 var(--safe); }
 @media (hover: hover) and (pointer: fine) {
   .prog:hover { background-color: rgba(255, 255, 255, 0.16); }
 }
-/* In focus: white, lifted, the shared glow; never dimmed. */
+/* In focus: white, never dimmed. */
 .prog:focus, .prog.focus {
   outline: none; z-index: 2; opacity: 1;
-  color: var(--ink); background: var(--focus); border-color: var(--focus);
-  transform: translateY(-0.12rem);
-  box-shadow: inset 3px 0 0 var(--genre, transparent), var(--glow);
+  color: var(--ink); background: var(--focus);
 }
 .prog:focus .t, .prog.focus .t, .prog:focus small, .prog.focus small, .prog:focus .mark, .prog.focus .mark { color: var(--ink); }
 /* Described in the panel while its actions have the focus: a white ring. */
-.prog.chosen { background-color: rgba(255, 255, 255, 0.16); border-color: var(--focus); box-shadow: inset 3px 0 0 var(--genre, transparent), 0 0 0 1px var(--focus); }
+.prog.chosen { background-color: rgba(255, 255, 255, 0.16); box-shadow: inset 3px 0 0 var(--genre, transparent), 0 0 0 2px var(--focus); }
 .prog.chosen .t { color: var(--text); }
 .now-line { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--accent); pointer-events: none; }
 
@@ -125,24 +117,23 @@ body.guide-page .programme-panel { margin: 0 var(--safe); }
 .guide-empty .icon { margin: 0; }
 
 /* The programme in focus, above the grid: reading it costs nothing, OK
-   adds the actions in the same place. Glass from guide-grid.js: strong on
-   the guide page, dark over the video. */
+   adds the actions in the same place. On the page itself, no box. */
 .programme-panel {
   display: flex; gap: var(--s5);
-  margin-bottom: var(--s3); padding: var(--s4); border-radius: var(--r);
+  margin-bottom: var(--s4); padding: var(--s3) 0;
 }
 /* The picture as tall as the text (title, meta, two lines of plot, the
    buttons' row: always there, so the panel keeps its height). */
 .programme-panel .art { flex: none; width: 16rem; min-height: 7.3rem; object-fit: cover; border-radius: var(--r-s); background-color: rgba(255, 255, 255, 0.06); }
 /* No picture: the channel's colour, darkened, behind its logo. */
 .programme-panel .art.tile {
-  display: flex; align-items: center; justify-content: center; border: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex; align-items: center; justify-content: center;
   background-image: linear-gradient(rgba(var(--bg-rgb), 0.65), rgba(var(--bg-rgb), 0.65));
 }
 .programme-panel .art.tile .ch-art { width: 6rem; height: 6rem; }
 .programme-panel .art.tile .ch-art.mono { font-size: 2.2rem; border-radius: var(--r-s); }
 .programme-panel .text { flex: 1 1 auto; min-width: 0; align-self: center; }
-.programme-panel h2 { margin: 0; font-size: var(--t-xl); font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.programme-panel h2 { margin: 0; font-size: var(--t-2xl); font-weight: 300; letter-spacing: -0.035em; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .programme-panel .meta { margin: var(--s1) 0 0; color: var(--soft); line-height: 1.6; }
 .programme-panel .meta b { color: var(--text); font-weight: 600; }
 /* The pills centred on each other and on the line (a dot and an icon
@@ -174,8 +165,8 @@ body.guide-page .programme-panel { margin: 0 var(--safe); }
    title and when. */
 @media (max-width: 600px) {
   .guide { --name: 3.5rem; --row: 3.8rem; overflow-x: auto; }
-  .guide-head, .guide-card { min-width: calc(var(--name) + var(--s2) + 2px + var(--slots, 3) * 9.5rem); }
-  .guide-head, .guide-card { min-width: calc(var(--name) + var(--s2) + 2px + var(--slots, 3) * max(140px, 9.5rem)); }
+  .guide-head, .guide-card { min-width: calc(var(--name) + var(--s2) + var(--slots, 3) * 9.5rem); }
+  .guide-head, .guide-card { min-width: calc(var(--name) + var(--s2) + var(--slots, 3) * max(140px, 9.5rem)); }
   .guide-times .corner { justify-content: center; padding: 0; }
   .guide-times .corner span { display: none; }
   .guide-row .name { flex-direction: column; justify-content: center; gap: 0.15rem; padding: 0 0.3rem 0 0; }
@@ -183,9 +174,9 @@ body.guide-page .programme-panel { margin: 0 var(--safe); }
   .guide-row .name .ch-art { width: 2rem; height: 2rem; }
   .guide-row .name .ch-art.mono { font-size: 0.7rem; }
   .guide-row .name .ch-name, .guide-row .name .archive { display: none; }
-  .programme-panel { padding: var(--s2) var(--s3); border-radius: var(--r-s); }
+  .programme-panel { margin-bottom: var(--s2); padding: var(--s2) 0; }
   .programme-panel .art, .programme-panel .art.tile, .guide-overlay .programme-panel .art, .programme-panel .plot, .programme-panel .buttons.ghost { display: none; }
-  .programme-panel h2 { font-size: var(--t-m); }
+  .programme-panel h2 { font-size: var(--t-l); }
   /* No category: the pills are what a phone must show (the replay one
      as its icon). */
   .programme-panel .meta { margin: 0; font-size: var(--t-s); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

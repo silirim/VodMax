@@ -124,24 +124,28 @@ html { scroll-padding-top: 6.5rem; }
 .recs .state { color: var(--soft); }
 .recs .state.recording { color: var(--rec); font-weight: 600; }
 
-/* Player: the commands in a dark glass bar over the picture (.glass-dark
-   in index.html), labelled pills, the times on both sides of the bar. */
+/* Player: the commands on a shade that fades up into the picture, no box
+   (decision 0060); the times on both sides of the bar. */
 .player { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 7; /* above the detail it starts from */ background: #000; }
 .player video { width: 100%; height: 100%; object-fit: contain; }
+.player-bar.glass-dark {
+  background: linear-gradient(0deg, rgba(0, 0, 0, 0.82), rgba(0, 0, 0, 0.55) 55%, rgba(0, 0, 0, 0));
+  border: 0; border-radius: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none;
+}
 .player-bar {
   position: absolute;
-  left: 4vw;
-  right: 4vw;
-  bottom: 5vh;
-  padding: var(--s5) var(--s6) var(--s4);
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 7rem var(--safe) 5vh;
   transition: opacity calc(var(--dur) * 2);
 }
 .player-bar.idle { opacity: 0; pointer-events: none; } /* hidden controls are not tapped by mistake */
-.player-title { margin-bottom: var(--s2); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--t-l); font-weight: 700; letter-spacing: -0.01em; }
+.player-title { margin-bottom: var(--s2); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--t-2xl); font-weight: 300; line-height: 1.2; letter-spacing: -0.035em; }
 .player-line { display: flex; align-items: center; gap: var(--s4); margin-bottom: var(--s3); color: var(--soft); font-size: var(--t-s); font-weight: 600; }
 .player-line > span { flex: none; min-width: 3.4em; }
 .player-line > span:last-child { text-align: right; }
-.player-progress { position: relative; height: 6px; background: rgba(255, 255, 255, 0.22); border-radius: var(--r-pill); transition: height var(--dur); }
+.player-progress { position: relative; height: 8px; background: rgba(255, 255, 255, 0.22); border-radius: var(--r-pill); transition: height var(--dur); }
 .player-progress div { position: relative; height: 100%; width: 0; background: var(--accent-grad); border-radius: var(--r-pill); }
 /* The knob at the playing point, grown while the pointer is on the bar. */
 .player-progress div::after { content: ""; position: absolute; top: 50%; right: -0.45rem; width: 0.9rem; height: 0.9rem; margin-top: -0.45rem;
@@ -224,7 +228,7 @@ video::cue { font-size: 1.6rem; background: rgba(0, 0, 0, 0.65); }
 
 /* Seek bar: a taller area to click or drag, the time under the pointer. */
 .player-seek { position: relative; flex: 1; min-width: 0; padding: 0.7rem 0; cursor: pointer; touch-action: none; }
-.player-seek:hover .player-progress, .player-seek.dragging .player-progress, .player-seek:focus .player-progress { height: 10px; }
+.player-seek:hover .player-progress, .player-seek.dragging .player-progress, .player-seek:focus .player-progress { height: 12px; }
 .player-seek:focus { outline: none; }
 .player-seek:focus .player-progress { box-shadow: var(--glow); }
 .player-seek:focus .player-progress div::after { transform: scale(1); }
@@ -392,8 +396,8 @@ body.over-hero .top::after { opacity: 0; }
 /* Phone: the commands as icons (their name in aria-label), only the
    jumps keep their "10 s" and "30 s"; the bar across the bottom. */
 @media (max-width: 700px) {
-  .player-bar { left: 0.6rem; right: 0.6rem; bottom: calc(0.6rem + env(safe-area-inset-bottom)); padding: var(--s4) var(--s4) var(--s3); }
-  .player-title { font-size: var(--t-m); }
+  .player-bar { padding: 4rem var(--s4) calc(var(--s4) + env(safe-area-inset-bottom)); }
+  .player-title { font-size: var(--t-xl); }
   .player-line { gap: var(--s3); }
   /* On two lines when they do not fit (episodes add Next, tracks add
      Audio and Subtitles): Close must stay on screen. */

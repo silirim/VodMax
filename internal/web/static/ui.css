@@ -168,15 +168,15 @@ html.nofx #ambient .ambient-img.on { opacity: 0.2; }
 .glass, .glass-strong, .glass-dark,
 .picker, .sheet, .bnav, #my-profile, #admin-pin.modal, #country-pick, #update-banner, .panel, .status, #server-problems {
   background-color: var(--glass);
-  background-image: var(--glass-sheen), var(--glass-base);
-  border: 1px solid var(--glass-line);
+  background-image: var(--glass-base);
+  border: 0; /* no outline (decision 0060) */
   border-radius: var(--r);
-  box-shadow: inset 0 1px 0 var(--glass-hi), var(--shadow);
+  box-shadow: var(--shadow);
   -webkit-backdrop-filter: var(--bf);
   backdrop-filter: var(--bf);
 }
 .glass-strong, .picker, .sheet, #my-profile, #admin-pin.modal, #country-pick, #update-banner, .panel { background-color: var(--glass-strong); }
-.glass-dark, .dialog, .status, .bnav, #server-problems { background-color: var(--glass-dark); border-color: rgba(255, 255, 255, 0.14); }
+.glass-dark, .dialog, .status, .bnav, #server-problems { background-color: var(--glass-dark); }
 
 /* ---- Focus: visible from across the room ---- */
 :focus { outline: none; }
@@ -432,6 +432,7 @@ a.chip { text-decoration: none; }
 /* The title on a card without a picture: a few lines, never out of it. */
 .poster-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; overflow: hidden; }
 .card.wide { flex-basis: clamp(15rem, 20vw, 24rem); }
+.card { min-width: 0; } /* a long title on one line does not widen it */
 /* A card with a small × on it ("continue watching"): the × shows on
    hover and focus, always on touch screens. */
 .card-wrap { position: relative; display: flex; flex: 0 0 clamp(8.5rem, 11vw, 13rem); }
@@ -568,7 +569,7 @@ a.chip { text-decoration: none; }
   border-color: rgba(242, 200, 121, 0.7); /* --fav */
   border-radius: var(--r-s);
 }
-#server-problems.error { border-color: var(--rec); }
+#server-problems.error { box-shadow: inset 4px 0 0 var(--rec), var(--shadow); }
 #server-problems.compact { max-width: 2.6rem; max-height: 2.6rem; overflow: hidden; white-space: nowrap; padding-left: 0.75rem; padding-right: 0.75rem; }
 
 /* ---- Inputs: a dark field with a hairline, white when focused ---- */

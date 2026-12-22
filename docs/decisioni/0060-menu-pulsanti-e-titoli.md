@@ -4,7 +4,9 @@ Stato: **Proposta** (22 dicembre 2026; da approvare guardando le schermate)
 
 ## Il problema
 
-Del tema "vetro" ([0051](0051-aspetto-vetro-e-caratteri.md)) non convincono
+("La parte di guida tv ha una navigazione veramente fatta male, anche il
+pop up con la barra di avanzamento è proprio brutta, la farei più
+trasparente", 22 dicembre 2026.) Del tema "vetro" ([0051](0051-aspetto-vetro-e-caratteri.md)) non convincono
 la dimensione, la forma e il contorno dei pulsanti, e le voci del menu
 chiuse dentro una barra.
 
@@ -22,6 +24,16 @@ chiuse dentro una barra.
 - **Impaginazione** di Home, Film, Serie e scheda: testo a sinistra,
   immagine in un riquadro a destra (sul telefono sopra il testo). Sulla
   Home la riga "In onda sui tuoi canali" viene subito dopo.
+
+- **Riquadri sul video** (canale, avanzamento, comandi dei film): nessuna
+  scatola né contorno, una sfumatura che lascia vedere l'immagine, barra e
+  titolo più grandi. I pannelli restanti perdono il contorno.
+- **Guida TV**: righe più alte, senza cornici. Su e Giù restano sull'ora in
+  cui sei; Su dal primo canale va ad "Adesso"; Indietro da un altro orario
+  torna ad adesso, poi esce; P+ e P− scorrono una pagina di canali (nella
+  guida sopra il video cambiano canale, come prima); ⏪ e ⏩ cambiano
+  giorno. In alto le due frecce attorno all'orario, poi Adesso, Stasera,
+  Domani sera, Ieri sera.
 
 Colori, accento, nero OLED ed effetti ridotti non cambiano.
 

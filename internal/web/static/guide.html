@@ -20,15 +20,16 @@
     <button class="tab focusable" data-list="favorites" data-i18n>Preferiti</button>
     <button class="tab focusable" data-list="sport" data-i18n>Sport</button>
   </nav>
-  <!-- The window's day and hours, then the moves; the arrows of "2 ore"
-       are icons (guide-grid.js). -->
+  <!-- The window's day and hours between its two arrows (icons and names
+       from guide-grid.js), then the moments people look for. -->
   <div class="guide-nav" data-i18n>
+    <button class="chip focusable" data-move="-2"></button>
     <span id="guide-when" class="guide-when tnum"></span>
-    <button class="chip focusable" data-move="yesterday">Ieri sera</button>
-    <button class="chip focusable" data-move="-2">◀ 2 ore</button>
+    <button class="chip focusable" data-move="2"></button>
     <button class="chip focusable" data-move="now">Adesso</button>
-    <button class="chip focusable" data-move="2">2 ore ▶</button>
+    <button class="chip focusable" data-move="tonight">Stasera</button>
     <button class="chip focusable" data-move="day">Domani sera</button>
+    <button class="chip focusable" data-move="yesterday">Ieri sera</button>
   </div>
 </header>
 <section id="guide-panel" class="programme-panel" hidden></section>

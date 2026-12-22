@@ -6,12 +6,15 @@
 // time scale (title, channel, time, plot, image when the guide has one).
 // OK opens its actions in the same panel (watch, from the start, record),
 // Back returns to the cell. Past the edge of the window the window moves.
+// Up and Down keep the hour, whatever the length of the programmes on the
+// way. Rewind and Forward change day; Back on another hour returns to now.
 //
 //   const grid = GuideGrid.create(container, {
 //     toolbar,   // element with the [data-list] tabs, [data-move] buttons,
 //                // a .guide-when label and an optional [data-close]
 //     panel,     // where the programme is described (outside the
 //                // container, which scrolls)
+//     pages,     // true: P+ and P- scroll a page of channels (over the video they zap)
 //     hours,     // window width: 3 hours, 1.5 on phones
 //     list,      // "all" | "favorites" | "sport" (default: the last used)
 //     onWatch(channel, programme), onFromStart(channel, programme),
@@ -71,11 +74,10 @@ window.GuideGrid = (() => {
     const flash = o.flash || (() => {});
     const toolbar = o.toolbar || null;
     const panel = o.panel;
-    // Dark glass over the video, the stronger light glass on the guide page.
-    panel.classList.add(container.closest(".guide-overlay") ? "glass-dark" : "glass-strong");
     // seq: windows asked, done: the last one answered (they can arrive out of
     // order). shown: the programme described in the panel, open: with its actions.
-    const state = { from: slot(Date.now() / 1000), list: o.list || store.get("guideList", "all"), rows: [], kids: false, seq: 0, done: 0, shown: null, open: false };
+    const state = { from: slot(Date.now() / 1000), list: o.list || store.get("guideList", "all"), rows: [], kids: false, seq: 0, done: 0, shown: null, open: false,
+      at: 0, vertical: false }; // the hour Up and Down stay on; moving that way now
     window.VodMax.me().then((me) => { state.kids = Boolean(me && me.profile && me.profile.kind === "kids"); }).catch(() => {});
     const $$ = (sel) => [...container.querySelectorAll(sel)];
     const inToolbar = (node) => Boolean(toolbar && node && toolbar.contains(node));
@@ -183,7 +185,7 @@ window.GuideGrid = (() => {
         const inside = list.filter((b) => Number(b.dataset.start) < from + span && Number(b.dataset.stop) > from);
         target = focusKey.dir === "ArrowRight" ? inside[0] : inside[inside.length - 1];
       }
-      // A toolbar button pressed by remote keeps the focus: "2 ore ▶" repeats.
+      // A toolbar button pressed by remote keeps the focus: the arrows repeat.
       if (!target && inToolbar(document.activeElement)) return;
       // No programme in this window: "Adesso", so the remote is not stuck.
       target = target || firstCell() || (toolbar && toolbar.querySelector('[data-move="now"]'));
@@ -200,10 +202,17 @@ window.GuideGrid = (() => {
       const b = e.target.closest(".prog");
       if (!b) return;
       b.classList.add("focus");
+      if (!state.vertical) state.at = hourOf(b);
       if (state.open) return;
       const row = state.rows[Number(b.dataset.row)];
       if (row) describe(row, row.programmes[Number(b.dataset.i)], false);
     });
+    // The hour a cell stands for: now if it is on air, else where it begins
+    // in this window.
+    function hourOf(b) {
+      const now = Date.now() / 1000, start = Number(b.dataset.start);
+      return start <= now && Number(b.dataset.stop) > now ? Math.max(now, state.from) : Math.max(start, state.from);
+    }
     function describe(row, p, open) {
       const now = Date.now() / 1000;
       state.shown = { row, p };
@@ -289,7 +298,7 @@ window.GuideGrid = (() => {
     function move(dir) {
       const cur = document.activeElement;
       if (!cur || !cur.classList.contains("prog")) { const f = firstCell(); if (f) f.focus(); return; }
-      const row = Number(cur.dataset.row), start = Number(cur.dataset.start);
+      const row = Number(cur.dataset.row);
       const inRow = (r) => $$('.prog[data-row="' + r + '"]');
       if (dir === "ArrowLeft" || dir === "ArrowRight") {
         const list = inRow(row);
@@ -303,16 +312,35 @@ window.GuideGrid = (() => {
         load({ row, dir });
         return;
       }
-      const target = row + (dir === "ArrowDown" ? 1 : -1);
-      const list = inRow(target);
-      if (!list.length) {
-        if (dir === "ArrowUp" && toolbar) { const b = toolbar.querySelector("[data-move]") || toolbar.querySelector(".focusable"); if (b) b.focus(); }
-        return;
-      }
-      // The programme on air at the same moment in the other channel.
-      const best = list.find((b, i) => Number(b.dataset.start) <= start && (!list[i + 1] || Number(list[i + 1].dataset.start) > start)) || list[0];
-      best.focus();
+      if (row === 0 && dir === "ArrowUp") { toToolbar(); return; }
+      toRow(row + (dir === "ArrowDown" ? 1 : -1));
+    }
+    // "Adesso" first: the way back from any other hour.
+    function toToolbar() {
+      const b = toolbar && (toolbar.querySelector('[data-move="now"]') || toolbar.querySelector(".focusable"));
+      if (b) b.focus();
+    }
+    // The programme of another channel at the hour we are on, or the nearest.
+    function toRow(r) {
+      const list = $$('.prog[data-row="' + Math.max(0, Math.min(state.rows.length - 1, r)) + '"]');
+      if (!list.length) return;
+      const far = (b) => Math.max(Number(b.dataset.start) - state.at, state.at - Number(b.dataset.stop) + 1, 0);
+      const best = list.reduce((x, y) => (far(y) < far(x) ? y : x));
+      state.vertical = true;
+      best.focus({ preventScroll: true });
+      state.vertical = false;
       best.scrollIntoView({ block: "nearest" });
+    }
+    function page(d) {
+      const cur = document.activeElement, line = container.querySelector(".guide-row");
+      if (!cur || !cur.classList.contains("prog") || !line) { const f = firstCell(); if (f) f.focus(); return; }
+      toRow(Number(cur.dataset.row) + d * Math.max(1, Math.floor(container.clientHeight / line.offsetHeight) - 2));
+    }
+    const hasNow = () => { const now = Date.now() / 1000; return now >= state.from && now < state.from + HOURS * 3600; };
+    // Now, on the channel we are on.
+    function toNow() {
+      state.from = slot(Date.now() / 1000);
+      load(state.shown ? { channel: state.shown.row.channel.id } : null);
     }
 
     // True when the key was for the grid: the caller leaves it alone.
@@ -349,8 +377,7 @@ window.GuideGrid = (() => {
       if (!inGrid && !lost && container.contains(active)) {
         if (k === "OK") { active.click(); return true; }
         if (k.startsWith("Arrow")) {
-          const b = k === "ArrowUp" && toolbar && (toolbar.querySelector("[data-move]") || toolbar.querySelector(".focusable"));
-          if (b) b.focus();
+          if (k === "ArrowUp") toToolbar();
           return true;
         }
       }
@@ -360,6 +387,14 @@ window.GuideGrid = (() => {
         return true;
       }
       if (k === "OK" && (inGrid || inToolbar(active))) { active.click(); return true; }
+      if (o.pages && (k === "ChannelUp" || k === "ChannelDown")) { page(k === "ChannelDown" ? 1 : -1); return true; }
+      if (k === "Rewind" || k === "FastForward") {
+        if (state.done !== state.seq) return true; // as for the arrows: one window at a time
+        state.from += (k === "FastForward" ? 1 : -1) * 86400;
+        load({ row: inGrid ? Number(active.dataset.row) : 0, dir: "ArrowRight" });
+        return true;
+      }
+      if (k === "Back" && !hasNow()) { toNow(); return true; }
       if (k === "Back" && o.onClose) { o.onClose(); return true; }
       return false;
     }
@@ -367,19 +402,22 @@ window.GuideGrid = (() => {
     function setList(id) { state.list = id; store.set("guideList", id); load(); }
     function jump(m) {
       if (m === "now") state.from = slot(Date.now() / 1000);
-      else if (m === "day" || m === "yesterday") {
+      else if (m === "day" || m === "yesterday" || m === "tonight") {
         const d = new Date();
-        d.setDate(d.getDate() + (m === "day" ? 1 : -1));
+        d.setDate(d.getDate() + { yesterday: -1, tonight: 0, day: 1 }[m]);
         d.setHours(20, 30, 0, 0);
         state.from = d.getTime() / 1000;
       } else state.from += Number(m) * 3600;
       load();
     }
     if (toolbar) {
-      // Chevrons instead of ◀ ▶: those glyphs are missing from some TV fonts.
-      const back = toolbar.querySelector('[data-move="-2"]'), ahead = toolbar.querySelector('[data-move="2"]');
-      if (back) { window.VodMax.label(back, "chevron-left", t("2 ore")); back.setAttribute("aria-label", t("2 ore prima")); }
-      if (ahead) { window.VodMax.label(ahead, "chevron-right", t("2 ore")); ahead.append(ahead.firstChild); ahead.setAttribute("aria-label", t("2 ore dopo")); }
+      for (const [move, name, text] of [["-2", "chevron-left", t("2 ore prima")], ["2", "chevron-right", t("2 ore dopo")]]) {
+        const b = toolbar.querySelector('[data-move="' + move + '"]');
+        if (!b) continue;
+        b.replaceChildren(window.VodMaxIcons.icon(name));
+        b.title = text;
+        b.setAttribute("aria-label", text);
+      }
       for (const b of toolbar.querySelectorAll("[data-list]")) b.onclick = () => setList(b.dataset.list);
       for (const b of toolbar.querySelectorAll("[data-move]")) b.onclick = () => jump(b.dataset.move);
       for (const b of toolbar.querySelectorAll("[data-close]")) b.onclick = () => o.onClose && o.onClose();
