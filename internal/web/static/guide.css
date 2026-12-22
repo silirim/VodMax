@@ -62,7 +62,7 @@ body.guide-page .programme-panel { margin: 0 var(--safe); }
   padding: 0.4rem 0.9rem; text-align: left; white-space: nowrap;
   font: inherit; font-size: var(--t-s); line-height: 1.25; color: var(--text);
   background: rgba(255, 255, 255, 0.07); border: 0; border-radius: var(--r-btn);
-  box-shadow: inset 3px 0 0 var(--genre, transparent);
+  box-shadow: inset calc(3 * var(--px)) 0 0 var(--genre, transparent);
   cursor: pointer;
   transition: transform var(--dur) var(--ease), background-color var(--dur), box-shadow var(--dur);
 }
@@ -99,7 +99,7 @@ body.guide-page .programme-panel { margin: 0 var(--safe); }
 }
 .prog:focus .t, .prog.focus .t, .prog:focus small, .prog.focus small, .prog:focus .mark, .prog.focus .mark { color: var(--ink); }
 /* Described in the panel while its actions have the focus: a white ring. */
-.prog.chosen { background-color: rgba(255, 255, 255, 0.16); box-shadow: inset 3px 0 0 var(--genre, transparent), 0 0 0 2px var(--focus); }
+.prog.chosen { background-color: rgba(255, 255, 255, 0.16); box-shadow: inset calc(3 * var(--px)) 0 0 var(--genre, transparent), 0 0 0 calc(2 * var(--px)) var(--focus); }
 .prog.chosen .t { color: var(--text); }
 .now-line { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--accent); pointer-events: none; }
 

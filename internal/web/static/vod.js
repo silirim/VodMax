@@ -316,7 +316,7 @@
         focusFirst(ol.children[n]);
       };
     }
-    const hero = el("section", { className: "hero compact" });
+    const hero = el("section", { className: "hero compact channel" });
     main.replaceChildren(hero, el("div", { className: "tv-tools" }, ...chips, guide, ...viewChips("live")),
       query ? el("p", { className: "empty" }, t("{n} canali per “{query}” (nome o numero)", { n: channels.length, query: state.query })) : "",
       channels.length ? ol : el("p", { className: "empty" }, favorites
@@ -508,18 +508,13 @@
     window.VodMax.setAmbient(d.backdrop || h.poster || "");
   }
 
-  // Home's hero lies under the header: the bar is clear while it is over
-  // the picture and gets its dark band back once the page scrolls on.
-  const header = document.querySelector("header.top");
+  // At the top of Home the header has no band, so the picture's colours
+  // behind the page reach the edge; it is back as soon as the page
+  // scrolls: the hero's picture passes under the menu.
   function heroTop() {
-    document.documentElement.style.setProperty("--top-h", header.offsetHeight + "px");
-    // Clear until the title and its buttons would pass under the bar.
-    const hero = $("content").querySelector(".hero.under");
-    const text = hero && hero.querySelector(".hero-text");
-    document.body.classList.toggle("over-hero", Boolean(hero) && (text ? text.getBoundingClientRect().top > header.offsetHeight : window.scrollY < 8));
+    document.body.classList.toggle("over-hero", window.scrollY < 8 && Boolean($("content").querySelector(".hero.under")));
   }
   window.addEventListener("scroll", heroTop, { passive: true });
-  window.addEventListener("resize", heroTop);
 
   // The hue of a channel's initials tile (common.js channelArt), to tint
   // its tile on Home whether it shows the logo or the initials.
@@ -1545,7 +1540,7 @@
       // one leaves the row where it starts).
       const row = $("episodes"), cur = row.querySelector(".ep-card.next");
       row.scrollLeft = 0;
-      if (cur) row.scrollLeft = Math.max(0, cur.parentElement.getBoundingClientRect().left - row.getBoundingClientRect().left - 8);
+      if (cur) row.scrollLeft = cur.parentElement.offsetLeft - row.firstElementChild.offsetLeft;
     };
     $("seasons").replaceChildren(...seasons.map((s) => {
       const b = el("button", { className: "chip focusable" }, t("Stagione {n}", { n: s }));

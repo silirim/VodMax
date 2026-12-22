@@ -27,6 +27,7 @@ window.VodMaxLook = (() => {
   }
   function apply(look) {
     const h = document.documentElement;
+    h.classList.toggle("tv", tv); // the TV proportions of ui.css
     h.classList.toggle("oled", Boolean(look.oled));
     h.classList.toggle("nofx", Boolean(look.nofx));
     // Aurora is the default of ui.css: no attribute.

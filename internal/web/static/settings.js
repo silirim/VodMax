@@ -180,8 +180,8 @@ const fromEntries = (pairs) => pairs.reduce((o, [k, v]) => { o[k] = v; return o;
   }
 
   // Each h2 with what follows it becomes a card, so sections stand apart.
-  // A page that opens with a list of boxes (subscriptions, profiles...)
-  // keeps its heading as the page title above them.
+  // The first one is the page title: it stays above the cards with its
+  // notes, and so do the boxes of a list (subscriptions, profiles...).
   function cards(main) {
     const groups = [];
     for (const node of [...main.children]) {
@@ -190,8 +190,12 @@ const fromEntries = (pairs) => pairs.reduce((o, [k, v]) => { o[k] = v; return o;
     }
     groups.forEach((g, i) => {
       if (g[0].tagName !== "H2") return;
-      const rest = g.slice(1);
-      if (i === 0 && rest.some((n) => n.classList.contains("box")) && rest.every((n) => n.classList.contains("box") || n.classList.contains("note"))) return;
+      const is = (n, c) => n && n.classList.contains(c);
+      if (i === 0) {
+        g.shift();
+        while (is(g[0], "note")) g.shift();
+        if (g.every((n) => is(n, "box") || is(n, "note"))) return;
+      }
       const card = el("section", { className: "card" });
       g[0].before(card);
       card.append(...g);
@@ -496,7 +500,11 @@ const fromEntries = (pairs) => pairs.reduce((o, [k, v]) => { o[k] = v; return o;
       let list;
       try { list = await api("GET", "/api/v1/folders?path=" + encodeURIComponent(dir || "")); }
       catch (e) { if (dir) { show(""); return; } flash(e.message); close(); return; }
-      const rows = list.folders.map((f) => button(f.name, () => show(f.path), "folder-row"));
+      const rows = list.folders.map((f) => {
+        const b = button(f.name, () => show(f.path), "folder-row");
+        b.prepend(window.VodMaxIcons.icon("folder"));
+        return b;
+      });
       panel.replaceChildren(
         el("div", { className: "facts" }, el("span", {}, t("Cartella") + " ", el("b", { className: "path" }, list.path)),
           list.videos ? el("span", {}, el("b", {}, list.videos), " " + t("video qui dentro")) : null),
@@ -881,7 +889,7 @@ const fromEntries = (pairs) => pairs.reduce((o, [k, v]) => { o[k] = v; return o;
     const filter = input({ type: "search", placeholder: t("Filtra per nome"), className: "pick focusable" });
     kinds.append(filter);
     const cats = await api("GET", "/api/v1/subscriptions/" + sub.id + "/categories?kind=" + state.kind);
-    const table = el("table", { className: "cats" });
+    const table = el("table", { className: "cats categories" });
     const head = el("tr", {}, el("th", {}, t("Categoria")), el("th", {}, t("Titoli")), el("th", {}, t("Inclusa")),
       state.kind === "live" ? el("th", {}, t("Sezione")) : null, el("th", {}, t("Stato")));
     const rows = cats.map((c) => {
@@ -939,7 +947,7 @@ const fromEntries = (pairs) => pairs.reduce((o, [k, v]) => { o[k] = v; return o;
   // ---- System: problems and schedule ----
   async function renderSystem(main) {
     const status = await api("GET", "/api/v1/status");
-    const parts = [el("h2", {}, t("Stato"))];
+    const parts = [el("h2", {}, t("Sistema")), el("h2", {}, t("Stato"))];
     if (!status.problems.length) parts.push(el("p", { className: "ok" }, "✓ " + t("Nessun problema: VPN collegate, abbonamenti attivi, guide aggiornate.")));
     for (const p of status.problems) parts.push(el("p", { className: p.level === "error" ? "bad" : "" }, "⚠ " + p.text));
     const sc = status.schedule;
@@ -1650,12 +1658,13 @@ const fromEntries = (pairs) => pairs.reduce((o, [k, v]) => { o[k] = v; return o;
         }, "danger")));
     });
     main.replaceChildren(
+      el("h2", {}, t("Dispositivi")),
       el("h2", {}, t("Abbina un dispositivo")),
       el("p", { className: "note" }, t("Apri VodMax sul nuovo dispositivo (TV, telefono, PC): mostra un codice. Inseriscilo qui. " +
         "Con “Solo …” il dispositivo usa sempre quel profilo, per esempio il tablet dei bambini.")),
       pairForm,
       el("h2", {}, t("Dispositivi abbinati")),
-      devices.length ? el("table", { className: "cats" }, el("tr", {}, el("th", {}, t("Nome")), el("th", {}, t("Ultimo uso")), el("th", {}, t("Profili")), el("th", {}, "")), ...rows)
+      devices.length ? el("table", { className: "cats devices" }, el("tr", {}, el("th", {}, t("Nome")), el("th", {}, t("Ultimo uso")), el("th", {}, t("Profili")), el("th", {}, "")), ...rows)
         : el("p", { className: "note" }, t("Nessun dispositivo abbinato: per ora si entra con il token di amministrazione.")),
       el("p", { className: "note" }, t("Profili: {names}", { names: Object.values(profileName).join(", ") })),
       ...await ssoSection(profiles));
@@ -1881,7 +1890,8 @@ const fromEntries = (pairs) => pairs.reduce((o, [k, v]) => { o[k] = v; return o;
         button(t("Cambia profilo"), () => { store.set("profile", ""); window.VodMax.showProfiles(); }, "primary"),
         ...languageSection(), ...lookSection());
       cards($("content"));
-      $("sections").hidden = true;
+      $("sections").hidden = document.querySelector(".side h1").hidden = true; // the page has the title
+      $("pane-title").textContent = t("Impostazioni"); // and the phone its own
       document.body.classList.remove("at-list");
       return;
     }

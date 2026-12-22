@@ -635,6 +635,8 @@ window.VodMax = (() => {
   function fitTabs() {
     const nav = document.getElementById("tabs");
     if (!nav) return;
+    const search = document.getElementById("search");
+    if (search) search.style.setProperty("--len", search.placeholder.length); // ui.css: closed, as wide as its word
     nav.classList.remove("tight");
     if (nav.scrollWidth > nav.clientWidth + 1) nav.classList.add("tight");
   }

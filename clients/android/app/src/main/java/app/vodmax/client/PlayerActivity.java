@@ -71,7 +71,7 @@ public class PlayerActivity extends Activity {
     static final String ENDED = "ended";
 
     // The web tokens (ui.css): accent, dark glass over video (--glass-dark without blur) and its hairline, text.
-    private static final int ACCENT = 0xFF00D6CA, PANEL = 0xEB0E1016, LINE = 0x24FFFFFF, TEXT = 0xFFF5F5F7, SOFT = 0xFFA9ABB5;
+    private static final int ACCENT = 0xFF00D6CA, PANEL = 0xEB0E1016, TEXT = 0xFFF5F5F7, SOFT = 0xFFA9ABB5;
 
     private ExoPlayer player;
     private PlayerView view;
@@ -495,22 +495,21 @@ public class PlayerActivity extends Activity {
         return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics());
     }
 
-    /** A pill like the buttons of the interface: white when focused. */
-    private Button pill(int text, boolean bold) {
+    /** Like the buttons of the interface (decision 0060): flat, no outline, white when focused. */
+    private Button flatButton(int text, boolean bold) {
         Button b = new Button(this);
         b.setText(text);
         b.setAllCaps(false);
         b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         if (bold) b.setTypeface(Typeface.DEFAULT_BOLD);
-        b.setPadding(dp(20), dp(8), dp(20), dp(8));
+        b.setPadding(dp(16), dp(8), dp(16), dp(8));
         b.setMinHeight(0);
         b.setMinimumHeight(0);
         GradientDrawable on = new GradientDrawable(), off = new GradientDrawable();
-        on.setCornerRadius(dp(999));
+        on.setCornerRadius(dp(10));
         on.setColor(Color.WHITE);
-        off.setCornerRadius(dp(999));
+        off.setCornerRadius(dp(10));
         off.setColor(PANEL);
-        off.setStroke(dp(1), LINE);
         StateListDrawable bg = new StateListDrawable();
         bg.addState(new int[] {android.R.attr.state_focused}, on);
         bg.addState(new int[] {android.R.attr.state_pressed}, on);
@@ -544,7 +543,7 @@ public class PlayerActivity extends Activity {
         root.addView(box, lp);
         extras = box;
 
-        skipIntro = pill(R.string.skip_intro, true);
+        skipIntro = flatButton(R.string.skip_intro, true);
         skipIntro.setVisibility(View.GONE);
         skipIntro.setOnClickListener(v -> {
             skipping = true;
@@ -560,9 +559,8 @@ public class PlayerActivity extends Activity {
         nextCard.setOrientation(LinearLayout.VERTICAL);
         nextCard.setPadding(dp(20), dp(16), dp(20), dp(16));
         GradientDrawable card = new GradientDrawable();
-        card.setCornerRadius(dp(16));
+        card.setCornerRadius(dp(14));
         card.setColor(PANEL);
-        card.setStroke(dp(1), LINE);
         nextCard.setBackground(card);
         nextCard.setVisibility(View.GONE);
         TextView label = text(getString(R.string.next_episode).toUpperCase(java.util.Locale.ROOT), 13, ACCENT, true);
@@ -573,7 +571,7 @@ public class PlayerActivity extends Activity {
         nextCard.addView(nextCount);
         LinearLayout buttons = new LinearLayout(this);
         buttons.setPadding(0, dp(10), 0, 0);
-        Button now = pill(R.string.watch_now, false), cancel = pill(R.string.cancel, false);
+        Button now = flatButton(R.string.watch_now, false), cancel = flatButton(R.string.cancel, false);
         now.setOnClickListener(v -> playNext(true));
         cancel.setOnClickListener(v -> {
             nextCancelled = true;
