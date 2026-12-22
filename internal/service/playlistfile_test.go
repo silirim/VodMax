@@ -471,8 +471,8 @@ func TestPlaylistFileBackup(t *testing.T) {
 	if err := n.RestoreBackup(ctx, data, "una password lunga"); err != nil {
 		t.Fatal(err)
 	}
-	v := waitView(t, n, func(v SubscriptionView) bool { return v.Counts["live"] == 4 || v.SyncStatus == "error" })
-	if v.Name != "Da file" || v.SyncStatus != "ok" || !fromFile(v.Subscription) {
+	v := waitView(t, n, func(v SubscriptionView) bool { return !v.Syncing && v.SyncStatus != "never" })
+	if v.Name != "Da file" || v.SyncStatus != "ok" || v.Counts["live"] != 4 || !fromFile(v.Subscription) {
 		t.Fatalf("restored: %+v", v)
 	}
 }
