@@ -103,7 +103,7 @@ versione).
 
 <sub>Dati di esempio: canali e guida inventati, i film open source del Blender
 Studio (CC BY) e qualche titolo inventato illustrato con foto di pubblico dominio.
-I loghi dei titoli sono scritte disegnate per la demo, non i loghi dei film.
+L'immagine della diretta è un fotogramma di Big Buck Bunny.
 Crediti delle immagini: [docs/screenshots/CREDITS.md](docs/screenshots/CREDITS.md).</sub>
 
 ## Installazione
