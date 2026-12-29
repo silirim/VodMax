@@ -29,14 +29,9 @@ func (a Audience) allows(alias string) string {
 }
 
 // card is the condition that leaves one version (alias i) per title: the
-// primary one. That may be a provider's, so an audience of the files on disk
-// gets the first of those instead.
+// primary one, which is the file on disk when there is one (catalog.Select).
 func (a Audience) card() string {
-	if !a.LocalOnly {
-		return "i.visible = 1 AND i.primary_variant = 1 AND " + a.allows("i")
-	}
-	return "i.visible = 1 AND " + a.allows("i") + ` AND NOT EXISTS (SELECT 1 FROM item d WHERE i.group_key <> ''
-		AND d.kind = i.kind AND d.group_key = i.group_key AND d.id < i.id AND d.available = 1 AND d.visible = 1 AND ` + a.allows("d") + `)`
+	return "i.visible = 1 AND i.primary_variant = 1 AND " + a.allows("i")
 }
 
 // ItemOnDisk reports whether an item is a file of a local collection

@@ -140,11 +140,15 @@ func Select(rules map[int64]Rules, cats []store.SelectionCategory, items []store
 		kind, cat string
 	}
 	eff := make(map[catKey]Effective, len(cats))
+	byHand := map[catKey]bool{} // adult or not, said by the admin
 	for _, c := range cats {
+		byHand[catKey{c.SubscriptionID, c.Kind, c.SourceID}] = c.AdultOverride != nil
 		eff[catKey{c.SubscriptionID, c.Kind, c.SourceID}] = EffectiveCategory(c, rules[c.SubscriptionID])
 	}
 	stats := Stats{}
 	groups := map[string][]int{}
+	adultTitle := map[string]bool{} // provider titles (kind and key), hidden ones too: is any version adult?
+	var onDisk []int                // files of local collections
 	for i := range items {
 		it := &items[i]
 		st := stats[it.Kind]
@@ -165,6 +169,16 @@ func Select(rules map[int64]Rules, cats []store.SelectionCategory, items []store
 				e.Section = string(SectionTV)
 			}
 		}
+		if title := it.Kind + "\x00" + it.GroupKey; r.Prefer {
+			// A file has no category to tell (see below), unless the admin
+			// said it of the whole collection.
+			if !byHand[catKey{it.SubscriptionID, it.Kind, it.CategoryID}] {
+				onDisk = append(onDisk, i)
+				e.Adult = it.Adult
+			}
+		} else if it.GroupKey != "" {
+			adultTitle[title] = adultTitle[title] || e.Adult
+		}
 		it.Section, it.Adult = e.Section, e.Adult
 		it.Visible = e.Enabled && !it.Hidden && yearAllowed(it, r)
 		it.Primary, it.VariantCount = false, 1
@@ -177,6 +191,13 @@ func Select(rules map[int64]Rules, cats []store.SelectionCategory, items []store
 			key = fmt.Sprintf("%s\x00#%d", it.Kind, it.ID)
 		}
 		groups[key] = append(groups[key], i)
+	}
+	// A downloaded title is as adult as the provider's. When no provider
+	// has it any more (removed, subscription deleted) it stays as it was.
+	for _, i := range onDisk {
+		if adult, known := adultTitle[items[i].Kind+"\x00"+items[i].GroupKey]; known {
+			items[i].Adult = adult
+		}
 	}
 	for _, members := range groups {
 		sort.Slice(members, func(a, b int) bool {

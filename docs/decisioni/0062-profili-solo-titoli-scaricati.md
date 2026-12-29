@@ -26,6 +26,10 @@ può aprire un canale o un film e prenderla, anche con "Prendi il controllo".
 - Se un altro profilo non ha un PIN, Impostazioni lo segnala: altrimenti basta
   "Cambia profilo". In alternativa si blocca il dispositivo sul profilo.
 
+Per i **profili Bambini** un titolo sul disco è per adulti se lo è una delle sue
+versioni del provider, anche dopo che il provider non lo ha più. Prima la copia
+scaricata, che non ha una categoria sua, era visibile a tutti.
+
 Il database passa allo schema 23 (una colonna in più); l'interruttore è nei
 backup.
 

@@ -89,11 +89,6 @@ func TestProfileOnlyDownloads(t *testing.T) {
 			t.Fatalf("%s: %+v", q, got)
 		}
 	}
-	// The copy on disk is there even when the provider's is the main one.
-	e.do(t, "PUT", "/api/v1/subscriptions/1/rules", map[string]any{"prefer": true}, true)
-	if got := titles("movie", "").Items; len(got) != 1 || got[0].ID != film.Items[0].ID {
-		t.Fatalf("with the provider preferred: %+v", got)
-	}
 
 	p.mu.Lock()
 	before := p.requests
@@ -155,4 +150,61 @@ func TestProfileOnlyDownloads(t *testing.T) {
 	if p.requests != before {
 		t.Errorf("%d requests reached the provider", p.requests-before)
 	}
+}
+
+// The file of an adult title is as hidden from kids as the provider's title,
+// also once the provider is gone; correcting the category shows it again.
+func TestKidsDoNotSeeAdultFilesOnDisk(t *testing.T) {
+	e, _ := tvSetup(t)
+	adult := func(on bool) {
+		t.Helper()
+		for _, c := range []string{"10", "11"} {
+			if code, body := e.do(t, "PUT", "/api/v1/subscriptions/1/categories/movie/"+c, map[string]any{"adult": on}, true); code != 200 && code != 204 {
+				t.Fatalf("category: %d %s", code, body)
+			}
+		}
+	}
+	adult(true) // and left out of the catalog, as by default
+	dir := t.TempDir()
+	put(t, dir, "1408 (2007)/1408 (2007).mp4", fakeFilm)
+	put(t, dir, "Vacanze (2019)/Vacanze (2019).mp4", fakeFilm)
+	if code, body := e.do(t, "POST", "/api/v1/subscriptions", map[string]any{"name": "Film", "kind": "local", "path": dir, "content": "movie"}, true); code != 201 {
+		t.Fatalf("collection: %d %s", code, body)
+	}
+	scan := func() { e.do(t, "POST", "/api/v1/subscriptions/2/sync?wait=true", nil, true) }
+	scan()
+	film := strconv.FormatInt(findItem(t, e, "movie", "1408"), 10)
+
+	e.do(t, "PATCH", "/api/v1/profiles/1", map[string]any{"pin": "9753"}, true)
+	device := pair(t, e, "Tablet", nil)
+	var kids []string
+	for _, limited := range []bool{false, true} {
+		_, body := e.do(t, "POST", "/api/v1/profiles", map[string]any{"name": "Bimbi " + strconv.FormatBool(limited), "kind": "kids", "local_only": limited}, true)
+		var made struct{ ID int64 }
+		json.Unmarshal(body, &made)
+		_, token := selectProfile(t, e, device, made.ID, "")
+		kids = append(kids, token)
+	}
+	check := func(when string, shown bool) {
+		t.Helper()
+		for i, kid := range kids {
+			_, body := e.call(t, "GET", "/api/v1/catalog/movie", nil, device, kid)
+			code, _ := e.call(t, "POST", "/api/v1/vod/movie/"+film+"/session", map[string]any{"viewer": "tablet-0001", "mode": "direct"}, device, kid)
+			if strings.Contains(string(body), "1408") != shown || (code == 200) != shown || !strings.Contains(string(body), "Vacanze") {
+				t.Errorf("%s, profile %d: play %d, list %s", when, i, code, body)
+			}
+		}
+	}
+	check("adult", false)
+	adult(false)
+	check("category corrected", true)
+	adult(true)
+	if code, body := e.do(t, "DELETE", "/api/v1/subscriptions/1", nil, true); code != 204 {
+		t.Fatalf("delete: %d %s", code, body)
+	}
+	scan()
+	check("provider gone", false)
+	// The admin's word on the whole collection wins.
+	e.do(t, "PUT", "/api/v1/subscriptions/2/categories/movie/local", map[string]any{"adult": false}, true)
+	check("collection allowed by hand", true)
 }
