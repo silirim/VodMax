@@ -46,6 +46,7 @@ type BackupProfile struct {
 	PINHash   string `json:"pin_hash,omitempty"`
 	Color     string `json:"color,omitempty"`
 	Avatar    string `json:"avatar,omitempty"`
+	LocalOnly bool   `json:"local_only,omitempty"`
 	CreatedAt int64  `json:"created_at"`
 }
 
@@ -262,9 +263,9 @@ func (s *Store) ExportBackup(ctx context.Context, openVPN, openSub func(id int64
 	if err != nil {
 		return nil, err
 	}
-	err = eachRow(ctx, tx, `SELECT id, name, kind, pin_hash, color, avatar, created_at FROM profile ORDER BY id`, func(rows *sql.Rows) error {
+	err = eachRow(ctx, tx, `SELECT id, name, kind, pin_hash, color, avatar, local_only, created_at FROM profile ORDER BY id`, func(rows *sql.Rows) error {
 		var p BackupProfile
-		if err := rows.Scan(&p.ID, &p.Name, &p.Kind, &p.PINHash, &p.Color, &p.Avatar, &p.CreatedAt); err != nil {
+		if err := rows.Scan(&p.ID, &p.Name, &p.Kind, &p.PINHash, &p.Color, &p.Avatar, &p.LocalOnly, &p.CreatedAt); err != nil {
 			return err
 		}
 		b.Profiles = append(b.Profiles, p)
@@ -603,10 +604,11 @@ func importProfiles(ctx context.Context, tx *sql.Tx, profiles []BackupProfile) e
 		return err
 	}
 	for _, p := range profiles {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO profile (id, name, kind, pin_hash, pin_epoch, color, avatar, created_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET name = excluded.name, kind = excluded.kind,
+		if _, err := tx.ExecContext(ctx, `INSERT INTO profile (id, name, kind, pin_hash, pin_epoch, color, avatar, local_only, created_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET name = excluded.name, kind = excluded.kind,
 			pin_hash = excluded.pin_hash, pin_epoch = excluded.pin_epoch, color = excluded.color, avatar = excluded.avatar,
-			created_at = excluded.created_at`, p.ID, p.Name, p.Kind, p.PINHash, epoch, p.Color, p.Avatar, p.CreatedAt); err != nil {
+			local_only = excluded.local_only,
+			created_at = excluded.created_at`, p.ID, p.Name, p.Kind, p.PINHash, epoch, p.Color, p.Avatar, p.LocalOnly, p.CreatedAt); err != nil {
 			return fmt.Errorf("profilo %q: %w", p.Name, err)
 		}
 	}

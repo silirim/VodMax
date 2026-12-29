@@ -345,5 +345,7 @@
   "indirizzo pubblico non letto: risposta inattesa": "indirizzo pubblico non letto: risposta inattesa",
   "fuori dalla fascia oraria": "fuori dalla fascia oraria",
   "l'abbonamento di questo download è stato eliminato": "l'abbonamento di questo download è stato eliminato",
-  "password del backup non leggibile": "password del backup non leggibile"
+  "password del backup non leggibile": "password del backup non leggibile",
+  "Il profilo “%s” non ha un PIN: anche chi ha un profilo “Solo titoli scaricati” può sceglierlo": "Il profilo “%s” non ha un PIN: anche chi ha un profilo “Solo titoli scaricati” può sceglierlo",
+  "un amministratore vede sempre tutto: per i soli titoli scaricati scegli un altro tipo di profilo": "un amministratore vede sempre tutto: per i soli titoli scaricati scegli un altro tipo di profilo"
 }

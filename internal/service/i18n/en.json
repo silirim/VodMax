@@ -345,5 +345,7 @@
   "indirizzo pubblico non letto: risposta inattesa": "public address not read: unexpected answer",
   "fuori dalla fascia oraria": "outside the time window",
   "l'abbonamento di questo download è stato eliminato": "the subscription of this download was deleted",
-  "password del backup non leggibile": "unreadable backup password"
+  "password del backup non leggibile": "unreadable backup password",
+  "Il profilo “%s” non ha un PIN: anche chi ha un profilo “Solo titoli scaricati” può sceglierlo": "The profile “%s” has no PIN: people with a “Downloaded titles only” profile can choose it too",
+  "un amministratore vede sempre tutto: per i soli titoli scaricati scegli un altro tipo di profilo": "an admin always sees everything: for downloaded titles only, choose another kind of profile"
 }

@@ -140,7 +140,7 @@ func (s *Service) TVChannels(ctx context.Context, section string, favorites bool
 	if err != nil {
 		return list, err
 	}
-	return list, s.st.AttachFolders(ctx, list, viewerOf(ctx).Kids)
+	return list, s.st.AttachFolders(ctx, list, viewerOf(ctx).audience())
 }
 
 func (s *Service) tvChannels(ctx context.Context, section string, favorites bool) ([]store.TVChannel, error) {
@@ -150,7 +150,7 @@ func (s *Service) tvChannels(ctx context.Context, section string, favorites bool
 		return nil, invalid("sezione non valida")
 	}
 	v := viewerOf(ctx)
-	list, err := s.st.TVChannels(ctx, v.ProfileID, v.Kids, section, favorites, time.Now())
+	list, err := s.st.TVChannels(ctx, v.ProfileID, v.audience(), section, favorites, time.Now())
 	if list == nil {
 		list = []store.TVChannel{}
 	}

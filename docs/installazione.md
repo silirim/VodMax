@@ -192,7 +192,8 @@ una versione nuova.
    `Serie/Stagione 1/S01E03.mkv` vengono riconosciuti; i file `.nfo` e le
    immagini accanto ai video si usano quando ci sono.
 7. **Impostazioni → Profili** (facoltativo): un profilo per persona, profili
-   bambini, PIN.
+   bambini, PIN. Con *Solo titoli scaricati* un profilo non usa mai la
+   connessione del provider.
 8. **Impostazioni → Sistema → Copertine e schede (TMDB)** (facoltativo): con
    una chiave TMDB gratuita arrivano locandine, trame e cast dove la
    playlist non li ha.

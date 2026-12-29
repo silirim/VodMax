@@ -167,7 +167,7 @@ func (s *Service) Similar(ctx context.Context, itemID int64) ([]store.CatalogIte
 	if err := s.allowItem(ctx, itemID); err != nil {
 		return nil, err
 	}
-	list, err := s.st.Similar(ctx, itemID, 12, viewerOf(ctx).Kids)
+	list, err := s.st.Similar(ctx, itemID, 12, viewerOf(ctx).audience())
 	s.catalogImages(ctx, list)
 	return list, err
 }
@@ -434,7 +434,7 @@ func (s *Service) Trending(ctx context.Context) ([]store.CatalogItem, error) {
 				keys = append(keys, catalog.GroupKey(catalogKind, t.OriginalTitle, t.Year), catalog.GroupKey(catalogKind, t.OriginalTitle, 0))
 			}
 		}
-		byID, byKey, err := s.st.TitlesByTMDB(ctx, catalogKind, ids, keys, viewerOf(ctx).Kids)
+		byID, byKey, err := s.st.TitlesByTMDB(ctx, catalogKind, ids, keys, viewerOf(ctx).audience())
 		if err != nil {
 			return nil, err
 		}

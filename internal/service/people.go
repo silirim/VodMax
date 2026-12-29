@@ -52,7 +52,7 @@ func personKey(person string) string {
 
 // titlesWith returns the films and series of the catalog with person.
 func (s *Service) titlesWith(ctx context.Context, person string, limit int) []store.CatalogItem {
-	items, err := s.st.ItemsWithPerson(ctx, personKey(person), viewerOf(ctx).Kids, limit)
+	items, err := s.st.ItemsWithPerson(ctx, personKey(person), viewerOf(ctx).audience(), limit)
 	if err != nil {
 		return nil
 	}

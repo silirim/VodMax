@@ -516,7 +516,7 @@ func (s *Service) AssistantRule(ctx context.Context, text string) (p RuleProposa
 	ctx, done := withLimit(ctx, assistantLimit(a), &err)
 	defer done()
 	v := viewerOf(ctx)
-	channels, err := s.st.TVChannels(ctx, v.ProfileID, v.Kids, "", false, time.Now())
+	channels, err := s.st.TVChannels(ctx, v.ProfileID, v.audience(), "", false, time.Now())
 	if err != nil {
 		return p, err
 	}
@@ -1030,7 +1030,7 @@ func (s *Service) AssistantTonight(ctx context.Context, wish string) (out Tonigh
 	ctx, done := withLimit(ctx, assistantLimit(a), &err)
 	defer done()
 	v := viewerOf(ctx)
-	cacheKey := strconv.FormatInt(v.ProfileID, 10) + "\x00" + LangOf(ctx) + "\x00" + fold(wish)
+	cacheKey := strconv.FormatInt(v.ProfileID, 10) + " " + strconv.FormatBool(v.LocalOnly) + "\x00" + LangOf(ctx) + "\x00" + fold(wish)
 	s.asst.mu.Lock()
 	if e, ok := s.asst.tonight[cacheKey]; ok && time.Since(e.at) < tonightCache {
 		s.asst.mu.Unlock()
@@ -1201,7 +1201,7 @@ func tonightWindow(now time.Time) (from, to time.Time) {
 // about 40 seconds of reading on a processor.
 func (s *Service) tonightProgrammes(ctx context.Context, v Viewer, now time.Time) ([]candidate, error) {
 	from, to := tonightWindow(now)
-	channels, err := s.st.TVChannels(ctx, v.ProfileID, v.Kids, "", false, now)
+	channels, err := s.st.TVChannels(ctx, v.ProfileID, v.audience(), "", false, now)
 	if err != nil {
 		return nil, err
 	}

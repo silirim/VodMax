@@ -447,11 +447,13 @@ func (s *Service) Status(ctx context.Context) (SystemStatus, error) {
 	out.Problems = append(out.Problems, s.contentionProblems(ctx, subName)...)
 	// An admin profile without PIN, with other profiles, can be chosen by
 	// anyone (it has no admin rights until the PIN is set); with a kids
-	// profile, so can an adult one.
+	// profile, so can an adult one, and with a profile limited to the
+	// disk one that opens the provider's channels.
 	if profiles, err := s.st.Profiles(ctx); err == nil {
-		kids := false
+		kids, limited := false, false
 		for _, p := range profiles {
 			kids = kids || p.Kind == "kids"
+			limited = limited || p.LocalOnly
 		}
 		for _, p := range profiles {
 			if p.Kind == "admin" && !p.HasPIN && len(profiles) > 1 {
@@ -460,6 +462,9 @@ func (s *Service) Status(ctx context.Context) (SystemStatus, error) {
 			} else if kids && p.Kind != "kids" && !p.HasPIN {
 				out.Problems = append(out.Problems, Problem{Level: "warning", Area: "profile",
 					Text: T(ctx, "Il profilo “%s” non ha un PIN: dai dispositivi dei bambini si può sceglierlo", p.Name)})
+			} else if limited && !p.LocalOnly && !p.HasPIN {
+				out.Problems = append(out.Problems, Problem{Level: "warning", Area: "profile",
+					Text: T(ctx, "Il profilo “%s” non ha un PIN: anche chi ha un profilo “Solo titoli scaricati” può sceglierlo", p.Name)})
 			}
 		}
 	}

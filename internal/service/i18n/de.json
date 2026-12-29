@@ -345,5 +345,7 @@
   "indirizzo pubblico non letto: risposta inattesa": "öffentliche Adresse nicht gelesen: unerwartete Antwort",
   "fuori dalla fascia oraria": "außerhalb des Zeitfensters",
   "l'abbonamento di questo download è stato eliminato": "das Abo dieses Downloads wurde gelöscht",
-  "password del backup non leggibile": "Backup-Passwort nicht lesbar"
+  "password del backup non leggibile": "Backup-Passwort nicht lesbar",
+  "Il profilo “%s” non ha un PIN: anche chi ha un profilo “Solo titoli scaricati” può sceglierlo": "Das Profil „%s“ hat keine PIN: Auch wer ein Profil „Nur heruntergeladene Titel“ hat, kann es wählen",
+  "un amministratore vede sempre tutto: per i soli titoli scaricati scegli un altro tipo di profilo": "ein Administrator sieht immer alles: Wähle für „Nur heruntergeladene Titel“ einen anderen Profiltyp"
 }

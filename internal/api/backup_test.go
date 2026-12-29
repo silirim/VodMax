@@ -166,7 +166,7 @@ func TestBackupKeepsProfiles(t *testing.T) {
 	if code, body := e.do(t, "POST", "/api/v1/profiles", map[string]any{"name": "Bimbi", "kind": "kids"}, true); code != 201 {
 		t.Fatalf("kids profile: %d %s", code, body)
 	}
-	e.do(t, "POST", "/api/v1/profiles", map[string]any{"name": "Marco", "kind": "standard", "pin": "2468"}, true)
+	e.do(t, "POST", "/api/v1/profiles", map[string]any{"name": "Marco", "kind": "standard", "pin": "2468", "local_only": true}, true)
 	film := strconv.FormatInt(findItem(t, e, "movie", "1408"), 10)
 	e.do(t, "PUT", "/api/v1/progress/movie/"+film, map[string]int{"position": 600, "duration": 6000}, true)
 	time.Sleep(1100 * time.Millisecond)
@@ -185,10 +185,11 @@ func TestBackupKeepsProfiles(t *testing.T) {
 		Name   string
 		Kind   string
 		HasPIN bool `json:"has_pin"`
+		Local  bool `json:"local_only"`
 	}
 	json.Unmarshal(body, &profiles)
 	got := fmt.Sprint(profiles)
-	if len(profiles) != 3 || got != "[{1 Principale admin true} {2 Bimbi kids false} {3 Marco standard true}]" {
+	if len(profiles) != 3 || got != "[{1 Principale admin true false} {2 Bimbi kids false false} {3 Marco standard true true}]" {
 		t.Fatalf("profiles after restore: %s", got)
 	}
 	device := pair(t, n, "Salotto", nil)

@@ -1027,7 +1027,7 @@ func (s *Service) fetch(ctx context.Context, id int64) (*catalog.Snapshot, error
 // MyList is the viewer's list of films and series.
 func (s *Service) MyList(ctx context.Context) ([]store.CatalogItem, error) {
 	v := viewerOf(ctx)
-	list, err := s.st.MyList(ctx, v.ProfileID, v.Kids)
+	list, err := s.st.MyList(ctx, v.ProfileID, v.audience())
 	s.catalogImages(ctx, list)
 	return list, err
 }
@@ -1054,8 +1054,8 @@ func (s *Service) SetMyList(ctx context.Context, itemID int64, on bool) error {
 
 // Catalog and Categories pass through to the store.
 func (s *Service) Catalog(ctx context.Context, q store.Query) (store.Page, error) {
-	if viewerOf(ctx).Kids {
-		q.NoAdult, q.All = true, false
+	if a := viewerOf(ctx).audience(); a != (store.Audience{}) {
+		q.For, q.All = a, false
 	}
 	page, err := s.st.Catalog(ctx, q)
 	s.catalogImages(ctx, page.Items)
@@ -1073,7 +1073,14 @@ func (s *Service) catalogImages(ctx context.Context, items []store.CatalogItem) 
 			break
 		}
 	}
+	limited := viewerOf(ctx).LocalOnly
 	for i := range items {
+		// The stored count includes the provider's versions.
+		if limited && items[i].VariantCount > 1 {
+			if list, err := s.versions(ctx, items[i].ID); err == nil {
+				items[i].VariantCount = len(list)
+			}
+		}
 		if items[i].Image != "" || (tmdb && items[i].TMDBID != "" && items[i].Kind != "live") {
 			items[i].Logo = s.LogoURL(items[i].ID)
 		}
@@ -1087,7 +1094,7 @@ func (s *Service) BrowseCategories(ctx context.Context, kind string, providerOrd
 	if kind != "movie" && kind != "series" && kind != "live" {
 		return nil, invalid("tipo non valido")
 	}
-	return s.st.BrowseCategories(ctx, kind, viewerOf(ctx).Kids, providerOrder)
+	return s.st.BrowseCategories(ctx, kind, viewerOf(ctx).audience(), providerOrder)
 }
 
 // m3uRefused starts the error of fetch for a playlist link whose panel

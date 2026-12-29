@@ -464,7 +464,7 @@ type Query struct {
 	// All lists every available variant, including what the user's
 	// selection hides (for the selection editor).
 	All       bool
-	NoAdult   bool    // kids profiles
+	For       Audience
 	MinRating float64 // 0: any; with a minimum, titles without a rating are left out
 	Cursor    string
 	Limit     int
@@ -528,14 +528,11 @@ func (s *Store) Catalog(ctx context.Context, q Query) (Page, error) {
 	}
 	where := []string{"i.kind = ?", "i.available = 1"}
 	if !q.All {
-		where = append(where, "i.visible = 1", "i.primary_variant = 1")
+		where = append(where, q.For.card())
 	}
 	args := []any{q.Kind}
 	if q.Section != "" {
 		where, args = append(where, "i.section = ?"), append(args, q.Section)
-	}
-	if q.NoAdult {
-		where = append(where, "i.adult = 0")
 	}
 	if q.SubscriptionID != 0 {
 		where, args = append(where, "i.subscription_id = ?"), append(args, q.SubscriptionID)
@@ -702,7 +699,7 @@ type BrowseCategory struct {
 // BrowseCategories lists the categories that have visible titles (a title
 // counts once, in every category one of its versions is in): by name, or
 // with providerOrder subscription by subscription in the provider's order.
-func (s *Store) BrowseCategories(ctx context.Context, kind string, noAdult, providerOrder bool) ([]BrowseCategory, error) {
+func (s *Store) BrowseCategories(ctx context.Context, kind string, a Audience, providerOrder bool) ([]BrowseCategory, error) {
 	order := `c.name COLLATE NOCASE, c.subscription_id`
 	if providerOrder {
 		order = `c.subscription_id, c.position, c.name COLLATE NOCASE`
@@ -710,8 +707,8 @@ func (s *Store) BrowseCategories(ctx context.Context, kind string, noAdult, prov
 	rows, err := s.r.QueryContext(ctx, `
 		SELECT c.source_id, c.subscription_id, c.name, count(DISTINCT CASE WHEN v.group_key <> '' THEN v.group_key ELSE CAST(v.id AS TEXT) END)
 		FROM item v JOIN category c ON c.subscription_id = v.subscription_id AND c.kind = v.kind AND c.source_id = v.category_id
-		WHERE v.kind = ? AND v.available = 1 AND v.visible = 1 AND (? = 0 OR v.adult = 0)
-		GROUP BY c.subscription_id, c.source_id ORDER BY `+order, kind, noAdult)
+		WHERE v.kind = ? AND v.available = 1 AND v.visible = 1 AND `+a.allows("v")+`
+		GROUP BY c.subscription_id, c.source_id ORDER BY `+order, kind)
 	if err != nil {
 		return nil, err
 	}
@@ -749,12 +746,11 @@ func (s *Store) ItemIDs(ctx context.Context, subID int64, kind string) (map[stri
 
 // MyList is a profile's list of films and series ("My list"), the last
 // added first: one entry per title, its main version.
-func (s *Store) MyList(ctx context.Context, profileID int64, noAdult bool) ([]CatalogItem, error) {
+func (s *Store) MyList(ctx context.Context, profileID int64, a Audience) ([]CatalogItem, error) {
 	rows, err := s.r.QueryContext(ctx, `SELECT `+itemColumns+` FROM favorite f
 		JOIN item i ON i.kind = f.kind AND i.group_key = f.group_key AND f.group_key <> ''
-		WHERE f.profile_id = ? AND f.kind IN ('movie', 'series') AND i.available = 1 AND i.visible = 1 AND i.primary_variant = 1
-			AND (? = 0 OR i.adult = 0)
-		ORDER BY f.added_at DESC, f.rowid DESC`, profileID, noAdult)
+		WHERE f.profile_id = ? AND f.kind IN ('movie', 'series') AND i.available = 1 AND `+a.card()+`
+		ORDER BY f.added_at DESC, f.rowid DESC`, profileID)
 	if err != nil {
 		return nil, err
 	}
@@ -784,7 +780,7 @@ func (s *Store) InMyList(ctx context.Context, profileID, itemID int64) (bool, er
 // first, then the best rated and the newest; never the title itself or
 // another version of it.
 // shortcut: genres are not stored per item, so the provider's categories stand in for them; switch to genres if the catalogue ever keeps them.
-func (s *Store) Similar(ctx context.Context, itemID int64, limit int, noAdult bool) ([]CatalogItem, error) {
+func (s *Store) Similar(ctx context.Context, itemID int64, limit int, a Audience) ([]CatalogItem, error) {
 	// Every step is an index lookup (item_by_category, item_variants): an OR
 	// in a join condition made SQLite rescan the whole catalogue for each
 	// title of the category, minutes on a real subscription.
@@ -798,11 +794,11 @@ func (s *Store) Similar(ctx context.Context, itemID int64, limit int, noAdult bo
 		cand AS (SELECT id, cat FROM hit
 			UNION ALL SELECT o.id, h.cat FROM hit h, ref JOIN item o ON o.kind = ref.kind AND o.group_key = h.group_key WHERE h.group_key <> '')
 		SELECT `+itemColumns+` FROM cand c JOIN item i ON i.id = c.id, ref
-		WHERE i.available = 1 AND i.visible = 1 AND i.primary_variant = 1 AND (? = 0 OR i.adult = 0)
+		WHERE i.available = 1 AND `+a.card()+`
 			AND i.id <> ref.id AND (ref.group_key = '' OR i.group_key <> ref.group_key)
 		GROUP BY i.id
 		ORDER BY count(DISTINCT c.cat) DESC, coalesce(i.rating, 0) DESC, coalesce(i.year, 0) DESC, i.first_seen_at DESC, i.id
-		LIMIT ?`, itemID, noAdult, limit)
+		LIMIT ?`, itemID, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -820,12 +816,12 @@ func (s *Store) Similar(ctx context.Context, itemID int64, limit int, noAdult bo
 
 // TitlesByTMDB finds the visible titles of a kind with these TMDB ids or
 // group keys: tmdb id → item, group key → item.
-func (s *Store) TitlesByTMDB(ctx context.Context, kind string, ids, keys []string, noAdult bool) (map[string]CatalogItem, map[string]CatalogItem, error) {
+func (s *Store) TitlesByTMDB(ctx context.Context, kind string, ids, keys []string, a Audience) (map[string]CatalogItem, map[string]CatalogItem, error) {
 	byID, byKey := map[string]CatalogItem{}, map[string]CatalogItem{}
 	if len(ids)+len(keys) == 0 {
 		return byID, byKey, nil
 	}
-	args := []any{kind, noAdult}
+	args := []any{kind}
 	in := func(list []string) string {
 		if len(list) == 0 {
 			return "''"
@@ -835,8 +831,8 @@ func (s *Store) TitlesByTMDB(ctx context.Context, kind string, ids, keys []strin
 		}
 		return "?" + strings.Repeat(", ?", len(list)-1)
 	}
-	q := `SELECT ` + itemColumns + ` FROM item i WHERE i.kind = ? AND i.available = 1 AND i.visible = 1 AND i.primary_variant = 1
-		AND (? = 0 OR i.adult = 0) AND (i.tmdb_id IN (` + in(ids) + `) OR i.group_key IN (` + in(keys) + `))`
+	q := `SELECT ` + itemColumns + ` FROM item i WHERE i.kind = ? AND i.available = 1 AND ` + a.card() + `
+		AND (i.tmdb_id IN (` + in(ids) + `) OR i.group_key IN (` + in(keys) + `))`
 	rows, err := s.r.QueryContext(ctx, q, args...)
 	if err != nil {
 		return nil, nil, err

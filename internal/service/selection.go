@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"strings"
 
 	"github.com/silirim/vodmax/internal/catalog"
@@ -256,7 +257,16 @@ func (s *Service) Variants(ctx context.Context, itemID int64) ([]store.CatalogIt
 	if err := s.allowItem(ctx, itemID); err != nil {
 		return nil, err
 	}
-	list, err := s.st.Variants(ctx, itemID)
+	list, err := s.versions(ctx, itemID)
 	s.catalogImages(ctx, list)
+	return list, err
+}
+
+// versions are the versions of a title the viewer may see.
+func (s *Service) versions(ctx context.Context, itemID int64) ([]store.CatalogItem, error) {
+	list, err := s.st.Variants(ctx, itemID)
+	if viewerOf(ctx).LocalOnly {
+		list = slices.DeleteFunc(list, func(it store.CatalogItem) bool { return s.allowItem(ctx, it.ID) != nil })
+	}
 	return list, err
 }

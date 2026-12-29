@@ -135,6 +135,8 @@ body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--text); 
    sideways; word-break too, for engines before overflow-wrap: anywhere. */
 body { overflow-wrap: break-word; word-break: break-word; }
 [hidden] { display: none !important; }
+/* A profile that sees only what is on the server's disk has no live TV. */
+.local-only .live-only { display: none !important; }
 
 .icon { width: 1.15em; height: 1.15em; flex: none; vertical-align: -0.2em; }
 h1 { font-weight: 300; letter-spacing: -0.03em; line-height: 1.15; }

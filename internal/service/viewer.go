@@ -12,6 +12,11 @@ import (
 type Viewer struct {
 	ProfileID int64
 	Kids      bool
+	LocalOnly bool // only films and series on the server's disk
+}
+
+func (v Viewer) audience() store.Audience {
+	return store.Audience{NoAdult: v.Kids, LocalOnly: v.LocalOnly}
 }
 
 type viewerKey struct{}
@@ -30,10 +35,19 @@ func viewerOf(ctx context.Context) Viewer {
 	return Viewer{ProfileID: DefaultProfile}
 }
 
-// allowItem hides adult items from kids profiles, as if they did not
-// exist.
+// allowItem hides adult items from kids profiles, and everything that is
+// not on the server's disk from the profiles limited to it, as if they did
+// not exist. Every way to a provider's stream passes here.
 func (s *Service) allowItem(ctx context.Context, itemID int64) error {
-	if !viewerOf(ctx).Kids {
+	v := viewerOf(ctx)
+	if v.LocalOnly {
+		if local, err := s.st.ItemOnDisk(ctx, itemID); err != nil {
+			return err
+		} else if !local {
+			return store.ErrNotFound
+		}
+	}
+	if !v.Kids {
 		return nil
 	}
 	adult, err := s.st.ItemAdult(ctx, itemID)

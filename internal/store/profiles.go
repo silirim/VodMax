@@ -17,15 +17,16 @@ type Profile struct {
 	PINEpoch  int64  `json:"-"`
 	HasPIN    bool   `json:"has_pin"`
 	Color     string `json:"color"`
-	Avatar    string `json:"avatar"` // an icon name; "" = the initial
+	Avatar    string `json:"avatar"`     // an icon name; "" = the initial
+	LocalOnly bool   `json:"local_only"` // sees only what is on the server's disk (0062)
 	CreatedAt int64  `json:"created_at"`
 }
 
-const profileColumns = `id, name, kind, pin_hash, pin_epoch, color, avatar, created_at`
+const profileColumns = `id, name, kind, pin_hash, pin_epoch, color, avatar, local_only, created_at`
 
 func scanProfile(row interface{ Scan(...any) error }) (Profile, error) {
 	var p Profile
-	err := row.Scan(&p.ID, &p.Name, &p.Kind, &p.PINHash, &p.PINEpoch, &p.Color, &p.Avatar, &p.CreatedAt)
+	err := row.Scan(&p.ID, &p.Name, &p.Kind, &p.PINHash, &p.PINEpoch, &p.Color, &p.Avatar, &p.LocalOnly, &p.CreatedAt)
 	p.HasPIN = p.PINHash != ""
 	return p, err
 }
@@ -63,8 +64,8 @@ func (s *Store) AddProfile(ctx context.Context, p Profile) (int64, error) {
 	// an epoch no earlier selection can carry, so an old profile token never
 	// opens it.
 	now := time.Now()
-	res, err := s.w.ExecContext(ctx, `INSERT INTO profile (name, kind, pin_hash, pin_epoch, color, avatar, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		p.Name, p.Kind, p.PINHash, now.UnixNano(), p.Color, p.Avatar, now.Unix())
+	res, err := s.w.ExecContext(ctx, `INSERT INTO profile (name, kind, pin_hash, pin_epoch, color, avatar, local_only, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		p.Name, p.Kind, p.PINHash, now.UnixNano(), p.Color, p.Avatar, p.LocalOnly, now.Unix())
 	if isUnique(err) {
 		return 0, ErrNameTaken
 	}
@@ -81,8 +82,8 @@ func (s *Store) UpdateProfile(ctx context.Context, p Profile, pinChanged bool) e
 	if pinChanged {
 		bump = 1
 	}
-	res, err := s.w.ExecContext(ctx, `UPDATE profile SET name = ?, kind = ?, pin_hash = ?, color = ?, avatar = ?, pin_epoch = pin_epoch + ? WHERE id = ?`,
-		p.Name, p.Kind, p.PINHash, p.Color, p.Avatar, bump, p.ID)
+	res, err := s.w.ExecContext(ctx, `UPDATE profile SET name = ?, kind = ?, pin_hash = ?, color = ?, avatar = ?, local_only = ?, pin_epoch = pin_epoch + ? WHERE id = ?`,
+		p.Name, p.Kind, p.PINHash, p.Color, p.Avatar, p.LocalOnly, bump, p.ID)
 	if isUnique(err) {
 		return ErrNameTaken
 	}

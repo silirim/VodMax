@@ -345,5 +345,7 @@
   "indirizzo pubblico non letto: risposta inattesa": "dirección pública no leída: respuesta inesperada",
   "fuori dalla fascia oraria": "fuera de la franja horaria",
   "l'abbonamento di questo download è stato eliminato": "la suscripción de esta descarga se ha eliminado",
-  "password del backup non leggibile": "contraseña de la copia de seguridad ilegible"
+  "password del backup non leggibile": "contraseña de la copia de seguridad ilegible",
+  "Il profilo “%s” non ha un PIN: anche chi ha un profilo “Solo titoli scaricati” può sceglierlo": "El perfil «%s» no tiene PIN: también puede elegirlo quien tiene un perfil «Solo títulos descargados»",
+  "un amministratore vede sempre tutto: per i soli titoli scaricati scegli un altro tipo di profilo": "un administrador siempre lo ve todo: para solo títulos descargados elige otro tipo de perfil"
 }

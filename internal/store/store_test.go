@@ -778,14 +778,14 @@ func TestNewTitlesHiddenUntilSelection(t *testing.T) {
 	if _, err := st.ReplaceCatalog(ctx, sub, []string{"movie"}, nil, movies(3, "Film"), false, nil); err != nil {
 		t.Fatal(err)
 	}
-	if page, _ := st.Catalog(ctx, Query{Kind: "movie", NoAdult: true}); len(page.Items) != 0 {
+	if page, _ := st.Catalog(ctx, Query{Kind: "movie", For: Audience{NoAdult: true}}); len(page.Items) != 0 {
 		t.Fatalf("new titles shown before the selection: %d", len(page.Items))
 	}
 	selectAll(st)
 	if _, err := st.ReplaceCatalog(ctx, sub, []string{"movie"}, nil, movies(4, "Film"), false, nil); err != nil {
 		t.Fatal(err)
 	}
-	if page, _ := st.Catalog(ctx, Query{Kind: "movie", NoAdult: true}); len(page.Items) != 3 {
+	if page, _ := st.Catalog(ctx, Query{Kind: "movie", For: Audience{NoAdult: true}}); len(page.Items) != 3 {
 		t.Fatalf("titles already shown: %d", len(page.Items))
 	}
 }
@@ -809,7 +809,7 @@ func TestCategoriesOfTwoSubscriptions(t *testing.T) {
 		}
 	}
 	selectAll(st)
-	browse, err := st.BrowseCategories(ctx, "movie", false, false)
+	browse, err := st.BrowseCategories(ctx, "movie", Audience{}, false)
 	if err != nil || len(browse) != 2 || browse[0].Name != "Azione" || browse[0].Subscription != a || browse[1].Subscription != b {
 		t.Fatalf("browse: %+v %v", browse, err)
 	}
@@ -845,7 +845,7 @@ func TestCategoriesInProviderOrder(t *testing.T) {
 	}
 	order := func(provider bool) string {
 		t.Helper()
-		list, err := st.BrowseCategories(ctx, "movie", false, provider)
+		list, err := st.BrowseCategories(ctx, "movie", Audience{}, provider)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -905,11 +905,11 @@ func TestChannelFolders(t *testing.T) {
 		{Kind: "live", SourceID: "1", Title: "Rai 1 FHD", DisplayTitle: "Rai 1", CategoryID: "1", GroupKey: "rai1"},
 	})
 	selectAll(st)
-	list, err := st.TVChannels(ctx, 0, false, "", false, time.Now())
+	list, err := st.TVChannels(ctx, 0, Audience{}, "", false, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AttachFolders(ctx, list, false); err != nil {
+	if err := st.AttachFolders(ctx, list, Audience{}); err != nil {
 		t.Fatal(err)
 	}
 	got := map[string]string{}
@@ -922,7 +922,7 @@ func TestChannelFolders(t *testing.T) {
 		t.Fatalf("folders: %v, want %v", got, want)
 	}
 	// Subscription by subscription, each in its provider's order.
-	cats, err := st.BrowseCategories(ctx, "live", false, true)
+	cats, err := st.BrowseCategories(ctx, "live", Audience{}, true)
 	if err != nil || len(cats) != 3 || cats[0].Name != "Zeta" || cats[1].Name != "Azione" || cats[2].Name != "Beta" || cats[2].Subscription != b {
 		t.Fatalf("provider order of two subscriptions: %+v %v", cats, err)
 	}
@@ -1031,7 +1031,7 @@ func TestHiddenByIDStaysHiddenWithItsNewKey(t *testing.T) {
 	}
 	var key string
 	st.r.QueryRowContext(ctx, `SELECT title_key FROM continue_hidden`).Scan(&key)
-	if l, err := st.Continue(ctx, 1, false, 10); err != nil || len(l) != 0 || key != "movie:солярис" {
+	if l, err := st.Continue(ctx, 1, Audience{}, 10); err != nil || len(l) != 0 || key != "movie:солярис" {
 		t.Fatalf("back in continue watching: %+v %v (hidden %q)", l, err, key)
 	}
 }

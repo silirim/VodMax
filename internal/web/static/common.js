@@ -363,6 +363,10 @@ window.VodMax = (() => {
     if (!meCache) meCache = api("GET", "/api/v1/me");
     return meCache;
   }
+  // Sees only what is on the server's disk: no live TV, no guide.
+  const localOnly = (who) => Boolean(who && who.profile && who.profile.local_only);
+  // Watches only: no downloads, recordings or copies of its own.
+  const watchOnly = (who) => Boolean(who && who.profile && (who.profile.kind === "kids" || who.profile.local_only));
   // A browser that signed in with the admin token swaps it for a device
   // token of its own (decision 0044): the master key does not stay here.
   async function adoptMaster() {
@@ -377,6 +381,10 @@ window.VodMax = (() => {
     let who;
     try { who = await me(); } catch { return; }
     if (who.is_master) adoptMaster();
+    if (localOnly(who)) {
+      if (/^\/(tv|guide|multiview)\.html$/.test(location.pathname)) { location.replace("/"); return; }
+      document.body.classList.add("local-only");
+    }
     for (const a of document.querySelectorAll('a[href="/settings.html"]')) a.hidden = !who.admin;
     const nav = document.getElementById("tabs");
     if (nav && who.profile && !document.getElementById("profile-chip")) {
@@ -578,6 +586,7 @@ window.VodMax = (() => {
       const item = (key, icon, text, action) => {
         const b = el("button", { type: "button", className: "bnav-item focusable", onclick: action }, ic(icon), el("span", {}, text));
         b.dataset.key = key;
+        if (key === "tv") b.classList.add("live-only");
         return b;
       };
       navBar = el("nav", { className: "bnav", "aria-label": t("Sezioni") },
@@ -597,7 +606,7 @@ window.VodMax = (() => {
         entry("bookmark", t("La mia lista"), go("mylist")),
         entry("video", t("Registrazioni"), go("recordings")),
         entry("download", t("Download"), go("downloads"), "downloads-only"),
-        entry("calendar-days", t("Guida TV"), () => { location.href = "/guide.html"; }),
+        entry("calendar-days", t("Guida TV"), () => { location.href = "/guide.html"; }, "live-only"),
         entry("settings", t("Impostazioni"), () => { location.href = "/settings.html"; }, "admin-only"),
         entry("user", t("Il mio profilo"), () => { closeSheet(); myProfile(); }),
         native ? entry("rotate-cw", t("Aggiorna l'app"), () => { closeSheet(); if (updateInfo) updateBanner(updateInfo); }, "update-only") : "",
@@ -607,10 +616,9 @@ window.VodMax = (() => {
       document.body.append(scrim, sheet);
       me().then((who) => {
         for (const a of sheet.querySelectorAll(".admin-only")) a.hidden = !who.admin;
-        // Downloads: not for kids profiles, not on a device running alone.
-        const kids = who.profile && who.profile.kind === "kids";
+        // Downloads: not for who only watches, not on a device running alone.
         for (const a of sheet.querySelectorAll(".downloads-only")) a.hidden = true;
-        if (!kids) api("GET", "/api/v1/downloads").then(() => { for (const a of sheet.querySelectorAll(".downloads-only")) a.hidden = false; }, () => {});
+        if (!watchOnly(who)) api("GET", "/api/v1/downloads").then(() => { for (const a of sheet.querySelectorAll(".downloads-only")) a.hidden = false; }, () => {});
       }).catch(() => {});
     }
     if (active) for (const b of navBar.children) b.classList.toggle("active", b.dataset.key === active);
@@ -1125,5 +1133,5 @@ window.VodMax = (() => {
   const webOS = /Web0S|webOS/.test(navigator.userAgent);
   const tvApp = Boolean(native) || webOS || /Tizen/.test(navigator.userAgent);
 
-  return { look: window.VodMaxLook, ask, webOS, tvApp, holdKeyboard, countryName, proposeCountry, native, copier, copyTarget, newerVersion, appUpdate, updateApp, setAmbient, bottomNav, closeSheet, sheetOpen, label, channelArt, store, viewer, token, authHeaders, withToken, askToken, showProfiles, me, api, keyOf, clock, hhmm, tsPlayer, hlsPlayer, volume, watchStatus };
+  return { look: window.VodMaxLook, ask, webOS, tvApp, holdKeyboard, countryName, proposeCountry, native, copier, copyTarget, newerVersion, appUpdate, updateApp, setAmbient, bottomNav, closeSheet, sheetOpen, label, channelArt, store, viewer, token, authHeaders, withToken, askToken, showProfiles, me, localOnly, watchOnly, api, keyOf, clock, hhmm, tsPlayer, hlsPlayer, volume, watchStatus };
 })();

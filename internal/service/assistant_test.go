@@ -161,7 +161,7 @@ func TestTonightManyChannels(t *testing.T) {
 	if err := st.ReplaceGuide(ctx, "ext:1", guide, progs); err != nil {
 		t.Fatal(err)
 	}
-	channels, err := st.TVChannels(ctx, 0, false, "", false, now)
+	channels, err := st.TVChannels(ctx, 0, store.Audience{}, "", false, now)
 	if err != nil || len(channels) != 100 {
 		t.Fatalf("channels: %d %v", len(channels), err)
 	}

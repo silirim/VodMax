@@ -152,7 +152,7 @@ func (s *Service) Progress(ctx context.Context, media string, id int64) (*store.
 
 func (s *Service) Continue(ctx context.Context) ([]store.ContinueEntry, error) {
 	v := viewerOf(ctx)
-	list, err := s.st.Continue(ctx, v.ProfileID, v.Kids, 30)
+	list, err := s.st.Continue(ctx, v.ProfileID, v.audience(), 30)
 	for i := range list {
 		if list[i].ImageAllowed {
 			list[i].Logo = s.LogoURL(list[i].ImageItemID)

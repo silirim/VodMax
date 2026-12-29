@@ -78,7 +78,7 @@ func (i Identity) Viewer() Viewer {
 	if i.Profile == nil {
 		return Viewer{ProfileID: DefaultProfile}
 	}
-	return Viewer{ProfileID: i.Profile.ID, Kids: i.Profile.Kind == "kids"}
+	return Viewer{ProfileID: i.Profile.ID, Kids: i.Profile.Kind == "kids", LocalOnly: i.Profile.LocalOnly}
 }
 
 type authState struct {
@@ -300,11 +300,14 @@ func checkPIN(stored, pin string) bool {
 
 // ProfileInput creates or changes a profile. PIN: nil keeps it, "" removes it.
 type ProfileInput struct {
-	Name   *string `json:"name"`
-	Kind   *string `json:"kind"`
-	PIN    *string `json:"pin"`
-	Color  *string `json:"color"`
-	Avatar *string `json:"avatar"`
+	Name *string `json:"name"`
+	Kind *string `json:"kind"`
+	// LocalOnly: only what is on the server's disk, never a provider's
+	// connection.
+	LocalOnly *bool   `json:"local_only"`
+	PIN       *string `json:"pin"`
+	Color     *string `json:"color"`
+	Avatar    *string `json:"avatar"`
 }
 
 // Avatars and colours a profile can choose (icons of the web interface).
@@ -327,6 +330,12 @@ func (s *Service) applyProfile(p *store.Profile, in ProfileInput) (pinChanged bo
 	}
 	if p.Kind != "admin" && p.Kind != "standard" && p.Kind != "kids" {
 		return false, invalid("tipo di profilo non valido: admin, standard o kids")
+	}
+	if in.LocalOnly != nil {
+		p.LocalOnly = *in.LocalOnly
+	}
+	if p.Kind == "admin" && p.LocalOnly {
+		return false, invalid("un amministratore vede sempre tutto: per i soli titoli scaricati scegli un altro tipo di profilo")
 	}
 	if in.Color != nil {
 		if *in.Color != "" && !slices.Contains(AvatarColors, *in.Color) {

@@ -172,7 +172,7 @@ type RuleMatch struct {
 // rule each one says whether it looks live; reruns are in state "rerun".
 func (s *Service) ruleCandidates(ctx context.Context, spec store.RuleSpec) ([]RuleMatch, error) {
 	now := time.Now()
-	channels, err := s.st.TVChannels(ctx, DefaultProfile, false, spec.Section, false, now)
+	channels, err := s.st.TVChannels(ctx, DefaultProfile, store.Audience{}, spec.Section, false, now)
 	if err != nil {
 		return nil, err
 	}

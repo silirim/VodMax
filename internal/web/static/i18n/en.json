@@ -892,5 +892,9 @@
   "IP visto dal provider": "IP seen by the provider",
   "Mostra l'IP visto dal provider": "Show the IP seen by the provider",
   "Quando premi, VodMax chiede l'indirizzo a Cloudflare (1.1.1.1) dalla rete del server: se la VPN esterna non è attiva, Cloudflare vede l'indirizzo di casa.": "When you press it, VodMax asks Cloudflare (1.1.1.1) for the address over the server's network: if the external VPN is not up, Cloudflare sees your home address.",
-  "Quando premi, VodMax chiede l'indirizzo a Cloudflare (1.1.1.1) attraverso questa VPN.": "When you press it, VodMax asks Cloudflare (1.1.1.1) for the address through this VPN."
+  "Quando premi, VodMax chiede l'indirizzo a Cloudflare (1.1.1.1) attraverso questa VPN.": "When you press it, VodMax asks Cloudflare (1.1.1.1) for the address through this VPN.",
+  "Solo titoli scaricati": "Downloaded titles only",
+  "Nessuna registrazione.": "No recordings.",
+  "Qui compaiono i film e le serie scaricati sul server.": "Films and series downloaded to the server appear here.",
+  "Vede i film e le serie sul disco del server (scaricati e raccolte) e le registrazioni, mai TV e catalogo in streaming: così non occupa la connessione. Non scarica e non registra. Dai un PIN agli altri profili, altrimenti può sceglierli.": "Sees the films and series on the server's disk (downloads and collections) and the recordings, never live TV or the streaming catalog: so it never takes the connection. It cannot download or record. Give the other profiles a PIN, otherwise it can choose them."
 }

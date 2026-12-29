@@ -198,11 +198,11 @@ func (s *Store) HideContinue(ctx context.Context, profileID, itemID int64) error
 // series only the latest episode appears. Titles the catalog selection
 // hides (an excluded category) are left out, unless another visible
 // variant of the same title exists; their progress is kept.
-func (s *Store) Continue(ctx context.Context, profileID int64, noAdult bool, limit int) ([]ContinueEntry, error) {
+func (s *Store) Continue(ctx context.Context, profileID int64, a Audience, limit int) ([]ContinueEntry, error) {
 	rows, err := s.r.QueryContext(ctx, `
 		SELECT 'movie', i.id, i.display_title, 0, '', 0, 0, i.year, p.position, p.duration, p.updated_at, i.id, i.image <> ''
 		FROM progress p JOIN item i ON i.id = p.media_id
-		WHERE p.profile_id = ? AND p.media = 'movie' AND p.completed = 0 AND i.available = 1 AND (? = 0 OR i.adult = 0)
+		WHERE p.profile_id = ? AND p.media = 'movie' AND p.completed = 0 AND i.available = 1 AND `+a.allows("i")+`
 			AND (i.visible = 1 OR (i.group_key <> '' AND EXISTS (SELECT 1 FROM item v WHERE v.kind = i.kind AND v.group_key = i.group_key AND v.visible = 1 AND v.available = 1)))
 			AND (i.group_key = '' OR p.updated_at = (SELECT max(p2.updated_at) FROM progress p2 JOIN item i2 ON i2.id = p2.media_id
 				WHERE p2.profile_id = p.profile_id AND p2.media = 'movie' AND i2.group_key = i.group_key))
@@ -212,7 +212,7 @@ func (s *Store) Continue(ctx context.Context, profileID int64, noAdult bool, lim
 		SELECT 'episode', e.id, e.title, i.id, i.display_title, e.season, e.number, i.year, p.position, p.duration, p.updated_at,
 			i.id, i.image <> ''
 		FROM progress p JOIN episode e ON e.id = p.media_id JOIN item i ON i.id = e.series_item_id
-		WHERE p.profile_id = ? AND p.media = 'episode' AND p.completed = 0 AND i.available = 1 AND (? = 0 OR i.adult = 0)
+		WHERE p.profile_id = ? AND p.media = 'episode' AND p.completed = 0 AND i.available = 1 AND `+a.allows("i")+`
 			AND (i.visible = 1 OR (i.group_key <> '' AND EXISTS (SELECT 1 FROM item v WHERE v.kind = i.kind AND v.group_key = i.group_key AND v.visible = 1 AND v.available = 1)))
 			AND p.updated_at = (SELECT max(p2.updated_at) FROM progress p2 JOIN episode e2 ON e2.id = p2.media_id
 				JOIN item i2 ON i2.id = e2.series_item_id
@@ -220,7 +220,7 @@ func (s *Store) Continue(ctx context.Context, profileID int64, noAdult bool, lim
 					AND (e2.series_item_id = e.series_item_id OR (i.group_key <> '' AND i2.group_key = i.group_key)))
 			AND NOT EXISTS (SELECT 1 FROM continue_hidden h WHERE h.profile_id = p.profile_id AND h.title_key = i.kind || ':' ||
 				CASE WHEN i.group_key <> '' THEN i.group_key ELSE '#' || i.id END AND h.hidden_at >= p.updated_at)
-		ORDER BY 11 DESC LIMIT ?`, profileID, noAdult, profileID, noAdult, limit)
+		ORDER BY 11 DESC LIMIT ?`, profileID, profileID, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -242,7 +242,7 @@ func (s *Store) Continue(ctx context.Context, profileID int64, noAdult bool, lim
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	next, err := s.nextEpisodes(ctx, profileID, noAdult)
+	next, err := s.nextEpisodes(ctx, profileID, a)
 	if err != nil {
 		return nil, err
 	}
@@ -266,7 +266,7 @@ func (s *Store) Continue(ctx context.Context, profileID int64, noAdult bool, lim
 // nextEpisodes: for each series whose most recently watched episode is
 // finished, the following episode (next number, or the next season's
 // first) if it has not been finished. UpdatedAt is the finished one's.
-func (s *Store) nextEpisodes(ctx context.Context, profileID int64, noAdult bool) ([]ContinueEntry, error) {
+func (s *Store) nextEpisodes(ctx context.Context, profileID int64, a Audience) ([]ContinueEntry, error) {
 	rows, err := s.r.QueryContext(ctx, `
 		SELECT n.id, n.title, i.id, i.display_title, n.season, n.number, i.year, n.duration, p.updated_at, i.image <> ''
 		FROM progress p
@@ -274,14 +274,14 @@ func (s *Store) nextEpisodes(ctx context.Context, profileID int64, noAdult bool)
 		JOIN item i ON i.id = e.series_item_id
 		JOIN episode n ON n.id = (SELECT x.id FROM episode x WHERE x.series_item_id = e.series_item_id
 			AND (x.season > e.season OR (x.season = e.season AND x.number > e.number)) ORDER BY x.season, x.number LIMIT 1)
-		WHERE p.profile_id = ? AND p.media = 'episode' AND p.completed = 1 AND i.available = 1 AND (? = 0 OR i.adult = 0)
+		WHERE p.profile_id = ? AND p.media = 'episode' AND p.completed = 1 AND i.available = 1 AND `+a.allows("i")+`
 			AND (i.visible = 1 OR (i.group_key <> '' AND EXISTS (SELECT 1 FROM item v WHERE v.kind = i.kind AND v.group_key = i.group_key AND v.visible = 1 AND v.available = 1)))
 			AND p.updated_at = (SELECT max(p2.updated_at) FROM progress p2 JOIN episode e2 ON e2.id = p2.media_id
 				WHERE p2.profile_id = p.profile_id AND p2.media = 'episode' AND e2.series_item_id = e.series_item_id)
 			AND NOT EXISTS (SELECT 1 FROM progress q WHERE q.profile_id = p.profile_id AND q.media = 'episode' AND q.media_id = n.id AND q.completed = 1)
 			AND NOT EXISTS (SELECT 1 FROM continue_hidden h WHERE h.profile_id = p.profile_id AND h.title_key = i.kind || ':' ||
 				CASE WHEN i.group_key <> '' THEN i.group_key ELSE '#' || i.id END AND h.hidden_at >= p.updated_at)
-		ORDER BY p.updated_at DESC LIMIT 20`, profileID, noAdult)
+		ORDER BY p.updated_at DESC LIMIT 20`, profileID)
 	if err != nil {
 		return nil, err
 	}

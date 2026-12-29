@@ -23,18 +23,14 @@ func (s *Store) PutItemPeople(ctx context.Context, itemID int64, people string) 
 
 // ItemsWithPerson returns the visible films and series whose people have
 // name (folded words, as a whole name or its end), best rated first.
-func (s *Store) ItemsWithPerson(ctx context.Context, name string, noAdult bool, limit int) ([]CatalogItem, error) {
+func (s *Store) ItemsWithPerson(ctx context.Context, name string, a Audience, limit int) ([]CatalogItem, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {
 		return nil, nil
 	}
 	esc := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(name)
-	where := visibleTitles
-	if noAdult {
-		where += " AND i.adult = 0"
-	}
 	rows, err := s.r.QueryContext(ctx, `SELECT `+itemColumns+` FROM item_people p JOIN item i ON i.id = p.item_id
-		WHERE (p.people LIKE ? ESCAPE '\' OR p.people LIKE ? ESCAPE '\') AND `+where+`
+		WHERE (p.people LIKE ? ESCAPE '\' OR p.people LIKE ? ESCAPE '\') AND i.kind IN ('movie', 'series') AND i.available = 1 AND `+a.card()+`
 		ORDER BY coalesce(i.rating, 0) DESC, i.id LIMIT ?`, `% `+esc+` ,%`, `% `+esc+` `, limit)
 	if err != nil {
 		return nil, err

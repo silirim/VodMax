@@ -414,6 +414,8 @@ var migrations = []string{
 	// 22: the provider's order of the categories, for browsing by folder.
 	// Rows written before it stay at 0 (name order) until the next sync.
 	`ALTER TABLE category ADD COLUMN position INTEGER NOT NULL DEFAULT 0`,
+	// 23: profiles that see only what is on the server's disk (0062).
+	`ALTER TABLE profile ADD COLUMN local_only INTEGER NOT NULL DEFAULT 0`,
 }
 
 // noForeignKeys lists migrations (1-based) that rebuild a parent table:

@@ -381,6 +381,7 @@
     const hero = el("section", { className: "hero under" });
     const parts = [hero];
     const tonight = await assistant() ? tonightBox() : null;
+    const nothing = !films.items.length && !series.items.length && window.VodMax.localOnly(await window.VodMax.me().catch(() => null));
     if (my !== renderSeq) return;
     if (favorites.length) parts.push(section(t("In onda sui tuoi canali"), "tv", () => {
       store.set("tvList", "favorites");
@@ -389,12 +390,13 @@
     parts.push(el("h2", { className: "section" }, t("Continua a guardare")));
     parts.push(cont.length ? el("div", { className: "row" }, ...cont.map(continueCard))
       : el("p", { className: "empty" }, t("Qui compaiono i film e gli episodi iniziati e la prossima puntata delle serie che stai seguendo.")));
+    if (nothing) parts.push(emptyState("download", t("Qui compaiono i film e le serie scaricati sul server.")));
     if (mine.length) parts.push(section(t("La mia lista"), "mylist"), el("div", { className: "row" }, ...itemCards(mine.slice(0, 24))));
     // TMDB's week, among the titles you have (with a TMDB key).
     if (trending.length) parts.push(section(t("Di tendenza questa settimana")), el("div", { className: "row" }, ...itemCards(trending)));
     // Cartelle opens on the folders, not on the newest: no "Vedi tutti".
-    parts.push(section(t("Nuovi film"), foldersOn("movie") ? "" : "movie", newest("movie")), el("div", { className: "row" }, ...itemCards(films.items)));
-    parts.push(section(t("Nuove serie"), foldersOn("series") ? "" : "series", newest("series")), el("div", { className: "row" }, ...itemCards(series.items)));
+    if (!nothing) parts.push(section(t("Nuovi film"), foldersOn("movie") ? "" : "movie", newest("movie")), el("div", { className: "row" }, ...itemCards(films.items)));
+    if (!nothing) parts.push(section(t("Nuove serie"), foldersOn("series") ? "" : "series", newest("series")), el("div", { className: "row" }, ...itemCards(series.items)));
     const done = recordings.filter((r) => r.status === "completed").slice(0, 12);
     if (done.length) parts.push(section(t("Registrazioni recenti"), "recordings"), el("div", { className: "row" }, ...done.map(recordingCard)));
     // "Stasera" after the first two rows: what to resume and what is new
@@ -583,7 +585,7 @@
   // still loading, a timeout) is shown, not swapped for suggestions.
   async function recordWish(text, result) {
     const who = await window.VodMax.me().catch(() => null);
-    if (who && who.profile && who.profile.kind === "kids") return false;
+    if (window.VodMax.watchOnly(who)) return false;
     let p;
     try { p = await api("POST", "/api/v1/assistant/rule", { text }); } catch (e) { if (e.status === 403) return false; throw e; }
     let once = p.once || [], fromRule = false;
@@ -817,18 +819,19 @@
     const my = renderSeq;
     const [list, space, who] = await Promise.all([api("GET", "/api/v1/recordings"), api("GET", "/api/v1/recordings/space"),
       window.VodMax.me().catch(() => null)]);
-    const kids = who && who.profile && who.profile.kind === "kids";
-    const copyHere = !kids && copyTarget();
+    const watchOnly = window.VodMax.watchOnly(who);
+    const copyHere = !watchOnly && copyTarget();
     const gb = (b) => b >= 1e9 ? (b / 1e9).toLocaleString(locale, { maximumFractionDigits: 1 }) + " GB"
       : Math.round(b / 1e6).toLocaleString(locale) + " MB"; // a short recording is not "0 GB"
     const day = (ts) => new Date(ts * 1000).toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "short" });
     const usage = [t("Usati {size}", { size: gb(space.used_bytes) }), space.free_bytes >= 0 ? t("liberi {size}", { size: gb(space.free_bytes) }) : "",
       space.max_gb ? t("limite {n} GB", { n: space.max_gb }) : "", space.keep_days ? t("si tengono {n} giorni", { n: space.keep_days }) : ""].filter(Boolean).join(" · ");
     const parts = [el("h2", { className: "page-title" }, t("Registrazioni")), el("p", { className: "empty" }, usage)];
-    if (!list.length) parts.push(emptyState("video", t("Nessuna registrazione. In TV premi R (tasto blu) sul programma in onda, " +
+    if (!list.length && window.VodMax.localOnly(who)) parts.push(emptyState("video", t("Nessuna registrazione.")));
+    else if (!list.length) parts.push(emptyState("video", t("Nessuna registrazione. In TV premi R (tasto blu) sul programma in onda, " +
       "oppure registra dalla Guida, oppure crea una regola qui sotto."), ["calendar-days", t("Guida TV"), () => { location.href = "/guide.html"; }]));
     else {
-      parts.push(el("p", { className: "empty" }, t("OK guarda · Giallo (P) protegge dalla cancellazione automatica · Rosso (Canc) elimina")));
+      if (!watchOnly) parts.push(el("p", { className: "empty" }, t("OK guarda · Giallo (P) protegge dalla cancellazione automatica · Rosso (Canc) elimina")));
       parts.push(el("ol", { className: "recs" + (copyHere ? " with-copy" : "") }, ...list.map((r) => {
         const b = el("button", { className: "rec focusable" },
           el("span", {}, day(r.start) + " " + hhmm(r.start)),
@@ -842,14 +845,14 @@
         b.title = r.error || "";
         // Visible actions, for touch and mouse too (the keys stay).
         const actions = [];
-        if (!kids && r.status === "recording") {
+        if (!watchOnly && r.status === "recording") {
           const stop = el("button", { className: "focusable small" });
           window.VodMax.label(stop, null, t("Ferma"));
           stop.onclick = () => stopRecording(r.id);
           actions.push(stop);
         }
         if (copyHere && r.status === "completed") actions.push(copyButton("small", () => copyFiles([["recording", r.id, r.title + " · " + r.channel]])));
-        if (!kids) {
+        if (!watchOnly) {
           const del = el("button", { className: "focusable small danger" });
           window.VodMax.label(del, r.status === "scheduled" ? "x" : "trash", r.status === "scheduled" ? t("Annulla") : t("Elimina"));
           del.onclick = () => deleteRecording(r.id, r.status);
@@ -858,7 +861,7 @@
         return el("li", {}, b, actions.length ? el("div", { className: "rec-actions" }, ...actions) : null);
       })));
     }
-    if (!kids) parts.push(...await rulesSection());
+    if (!watchOnly) parts.push(...await rulesSection());
     if (my !== renderSeq) return;
     main.replaceChildren(...parts);
   }
@@ -898,10 +901,10 @@
     watchDownloads(dl);
     watchCopies();
   }
-  // The Download tab appears where downloads exist (not for kids).
+  // The Download tab appears where downloads exist (not for who only watches).
   function showDownloadsTab() {
     window.VodMax.me().then((who) => {
-      if (who && who.profile && who.profile.kind === "kids") return;
+      if (window.VodMax.watchOnly(who)) return;
       downloadList().then((list) => { const tab = document.querySelector('.tab[data-view="downloads"]'); if (list && tab) tab.hidden = false; });
     }).catch(() => {});
   }
@@ -1243,7 +1246,7 @@
   async function addDownloadButtons(item, season, eps) {
     const who = await window.VodMax.me().catch(() => null);
     const list = await downloadList(true);
-    if (!list || state.detail !== item || (who && who.profile && who.profile.kind === "kids")) return;
+    if (!list || state.detail !== item || window.VodMax.watchOnly(who)) return;
     if (item.kind === "series") {
       // A series of a collection is already on disk.
       const d = await api("GET", "/api/v1/items/" + item.id + "/details").catch(() => ({}));
@@ -1337,7 +1340,7 @@
     if (!copyTarget() || !ready.length) return;
     const who = await window.VodMax.me().catch(() => null);
     const actions = $("detail-actions");
-    if (state.detail !== item || (who && who.profile && who.profile.kind === "kids") || actions.querySelector(".copy")) return;
+    if (state.detail !== item || window.VodMax.watchOnly(who) || actions.querySelector(".copy")) return;
     actions.insertBefore(copyButton("button", () => (item.kind === "movie" ? copyFiles(ready) : chooseEpisodes(item, ready))), actions.querySelector(".trailer"));
   }
   // The season on show (else the first with episodes on the server): all
@@ -2541,7 +2544,7 @@
       e.preventDefault();
       return;
     }
-    if (key === "Green" || key === "g") { location.href = "/tv.html"; return; }
+    if ((key === "Green" || key === "g") && !document.body.classList.contains("local-only")) { location.href = "/tv.html"; return; }
     if ((key === "Yellow" || key === "p") && document.activeElement && document.activeElement.dataset.recording) {
       toggleProtected(document.activeElement.dataset.recording, document.activeElement.dataset.protected === "1");
       e.preventDefault();
@@ -2635,6 +2638,8 @@
   window.VodMax.withToken(() => {
     render();
     showDownloadsTab();
+    // The TV view left open by another profile of this device.
+    window.VodMax.me().then((who) => { if (window.VodMax.localOnly(who) && state.view === "tv") { state.view = "home"; render(); } }).catch(() => {});
     if (asked.get("catchup")) {
       state.catchup = { start: Number(asked.get("start")), stop: Number(asked.get("stop")), title: asked.get("title") || "" };
       // Only a page of this server: browsers read "/\host" and "/\t/host"

@@ -78,7 +78,7 @@ func (s *Service) OutputChannels(ctx context.Context, key string) ([]OutputChann
 	if err := s.checkOutput(ctx, key); err != nil {
 		return nil, err
 	}
-	list, err := s.st.TVChannels(ctx, DefaultProfile, true, "", false, time.Now())
+	list, err := s.st.TVChannels(ctx, DefaultProfile, store.Audience{NoAdult: true}, "", false, time.Now())
 	if err != nil {
 		return nil, err
 	}

@@ -167,7 +167,7 @@ func (s *Service) OpenSave(ctx context.Context, token string) (*os.File, SaveFil
 		return nil, out, err
 	}
 	if !hmac.Equal([]byte(sig), []byte(s.saveSignature(t, d.CreatedAt, p.PINEpoch))) ||
-		p.Kind == "kids" || (d.ProfileLock != nil && *d.ProfileLock != p.ID) {
+		p.Kind == "kids" || p.LocalOnly || (d.ProfileLock != nil && *d.ProfileLock != p.ID) {
 		return nil, out, store.ErrNotFound
 	}
 	dir, err := s.downloadsDir()

@@ -235,6 +235,14 @@ func TestWarnAdultWithoutPINWhenKidsExist(t *testing.T) {
 	if _, body := e.do(t, "GET", "/api/v1/status", nil, true); strings.Contains(string(body), "PIN") {
 		t.Fatalf("warning without kids: %s", body)
 	}
+	// Neither may a profile limited to the disk open Marco's.
+	_, out := e.do(t, "POST", "/api/v1/profiles", map[string]any{"name": "Ospite", "local_only": true}, true)
+	var guest struct{ ID int64 }
+	json.Unmarshal(out, &guest)
+	if _, body := e.do(t, "GET", "/api/v1/status", nil, true); !strings.Contains(string(body), "“Marco”") || strings.Contains(string(body), "“Ospite”") {
+		t.Fatalf("warning with a limited profile: %s", body)
+	}
+	e.do(t, "DELETE", "/api/v1/profiles/"+strconv.FormatInt(guest.ID, 10), nil, true)
 	e.do(t, "POST", "/api/v1/profiles", map[string]any{"name": "Bimbi", "kind": "kids"}, true)
 	if _, body := e.do(t, "GET", "/api/v1/status", nil, true); !strings.Contains(string(body), "Marco") {
 		t.Fatalf("no warning: %s", body)

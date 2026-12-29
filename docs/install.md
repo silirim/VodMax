@@ -191,7 +191,8 @@ is out.
    `Series/Season 1/S01E03.mkv` are recognised; `.nfo` files and pictures
    next to the videos are used when present.
 7. **Settings → Profiles** (optional): one profile per person, kids
-   profiles, PINs.
+   profiles, PINs. With *Downloaded titles only* a profile never uses the
+   provider's connection.
 8. **Settings → System → Artwork and details (TMDB)** (optional): a free
    TMDB key adds posters, plots and cast where the playlist has none.
 9. **Settings → Assistant** (optional): writes recording rules from a

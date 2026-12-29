@@ -1,0 +1,158 @@
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"log/slog"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+)
+
+// A profile limited to the server's disk: sees and plays what is downloaded,
+// and nothing it asks for reaches the provider.
+func TestProfileOnlyDownloads(t *testing.T) {
+	e, p := tvSetup(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	if err := e.svc.StartDownloads(ctx, t.TempDir(), slog.New(slog.NewTextHandler(io.Discard, nil))); err != nil {
+		t.Fatal(err)
+	}
+	remote := strconv.FormatInt(findItem(t, e, "movie", "1408"), 10) // the provider's version
+	series := strconv.FormatInt(findItem(t, e, "series", "twin"), 10)
+	channel := strconv.FormatInt(channels(t, e, "")[0].ID, 10)
+	var eps []struct{ ID int64 }
+	_, body := e.do(t, "GET", "/api/v1/series/"+series+"/episodes", nil, true)
+	if json.Unmarshal(body, &eps) != nil || len(eps) == 0 {
+		t.Fatalf("episodes: %s", body)
+	}
+	episode := strconv.FormatInt(eps[0].ID, 10)
+
+	e.do(t, "PATCH", "/api/v1/profiles/1", map[string]any{"pin": "9753"}, true)
+	if code, _ := e.do(t, "POST", "/api/v1/profiles", map[string]any{"name": "Capo", "kind": "admin", "pin": "1234", "local_only": true}, true); code != 400 {
+		t.Fatalf("limited admin accepted: %d", code)
+	}
+	code, body := e.do(t, "POST", "/api/v1/profiles", map[string]any{"name": "Ospite", "local_only": true}, true)
+	var made struct{ ID int64 }
+	if code != 201 || json.Unmarshal(body, &made) != nil {
+		t.Fatalf("profile: %d %s", code, body)
+	}
+	if code, _ := e.do(t, "PATCH", "/api/v1/profiles/"+strconv.FormatInt(made.ID, 10), map[string]any{"kind": "admin", "pin": "1234"}, true); code != 400 {
+		t.Fatalf("limited profile made admin: %d", code)
+	}
+	device := pair(t, e, "Tablet", nil)
+	_, profile := selectProfile(t, e, device, made.ID, "")
+	get := func(path string) string {
+		t.Helper()
+		code, body := e.call(t, "GET", path, nil, device, profile)
+		if code != 200 {
+			t.Fatalf("%s: %d %s", path, code, body)
+		}
+		return string(body)
+	}
+	if !strings.Contains(get("/api/v1/me"), `"local_only":true`) {
+		t.Fatal("the client is not told")
+	}
+
+	type page struct {
+		Items []struct {
+			ID           int64 `json:"id"`
+			Subscription int64 `json:"subscription_id"`
+			Versions     int   `json:"variant_count"`
+		} `json:"items"`
+	}
+	titles := func(kind, query string) (p page) {
+		t.Helper()
+		json.Unmarshal([]byte(get("/api/v1/catalog/"+kind+"?all=true&"+query)), &p)
+		return p
+	}
+	// Nothing downloaded: nothing at all.
+	if n := len(titles("movie", "").Items) + len(titles("series", "").Items); n != 0 {
+		t.Fatalf("%d titles before any download", n)
+	}
+	e.do(t, "POST", "/api/v1/downloads", map[string]any{"media": "movie", "id": json.Number(remote)}, true)
+	waitDownloads(t, e, 1)
+	var film page
+	for deadline := time.Now().Add(10 * time.Second); len(film.Items) == 0; time.Sleep(50 * time.Millisecond) {
+		if film = titles("movie", ""); time.Now().After(deadline) {
+			t.Fatal("the downloaded film does not appear")
+		}
+	}
+	if len(film.Items) != 1 || film.Items[0].Subscription == 1 || film.Items[0].Versions != 1 {
+		t.Fatalf("film: %+v", film)
+	}
+	local := strconv.FormatInt(film.Items[0].ID, 10)
+	for _, q := range []string{"q=1408", "sort=recent", "sort=rating"} {
+		if got := titles("movie", q); len(got.Items) != 1 || got.Items[0].ID != film.Items[0].ID {
+			t.Fatalf("%s: %+v", q, got)
+		}
+	}
+	// The copy on disk is there even when the provider's is the main one.
+	e.do(t, "PUT", "/api/v1/subscriptions/1/rules", map[string]any{"prefer": true}, true)
+	if got := titles("movie", "").Items; len(got) != 1 || got[0].ID != film.Items[0].ID {
+		t.Fatalf("with the provider preferred: %+v", got)
+	}
+
+	p.mu.Lock()
+	before := p.requests
+	p.mu.Unlock()
+	for path, want := range map[string]string{
+		"/api/v1/tv/channels":                 "[]",
+		"/api/v1/guide":                       "[]",
+		"/api/v1/browse/live/categories":      "[]",
+		"/api/v1/browse/series/categories":    "[]",
+		"/api/v1/items/" + local + "/similar": "[]",
+	} {
+		if got := strings.TrimSpace(get(path)); got != want {
+			t.Errorf("%s: %s", path, got)
+		}
+	}
+	var versions []struct{ ID int64 }
+	if json.Unmarshal([]byte(get("/api/v1/items/"+local+"/variants")), &versions); len(versions) != 1 {
+		t.Errorf("versions: %+v", versions)
+	}
+	viewer := map[string]any{"viewer": "tablet-0001", "force": true}
+	now := time.Now().Unix()
+	for _, r := range []struct {
+		method, path string
+		body         any
+		want         int
+	}{
+		{"POST", "/api/v1/live/" + channel + "/ticket", map[string]any{"viewer": "tablet-0001"}, 404},
+		{"POST", "/api/v1/catchup/" + channel + "/session", map[string]any{"viewer": "tablet-0001", "start": now - 7200, "stop": now - 3600}, 404},
+		{"POST", "/api/v1/vod/movie/" + remote + "/session", viewer, 404},
+		{"POST", "/api/v1/vod/episode/" + episode + "/session", viewer, 404},
+		{"GET", "/api/v1/items/" + remote + "/details", nil, 404},
+		{"GET", "/api/v1/items/" + remote + "/variants", nil, 404},
+		{"GET", "/api/v1/series/" + series + "/episodes", nil, 404},
+		{"PUT", "/api/v1/mylist/" + remote, map[string]bool{"on": true}, 404},
+		{"POST", "/api/v1/downloads", map[string]any{"media": "movie", "id": json.Number(remote)}, 403},
+		{"DELETE", "/api/v1/downloads/1", nil, 403},
+		{"POST", "/api/v1/recordings", map[string]any{"channel_id": json.Number(channel), "start": now, "stop": now + 60}, 403},
+		{"GET", "/api/v1/recordings", nil, 200},
+		// What is on disk plays, is remembered and goes on the list.
+		{"POST", "/api/v1/vod/movie/" + local + "/session", map[string]any{"viewer": "tablet-0001", "mode": "direct"}, 200},
+		{"PUT", "/api/v1/progress/movie/" + local, map[string]int{"position": 600, "duration": 6000}, 200},
+		{"PUT", "/api/v1/mylist/" + local, map[string]bool{"on": true}, 200},
+	} {
+		if code, body := e.call(t, r.method, r.path, r.body, device, profile); code != r.want {
+			t.Errorf("%s %s: %d instead of %d: %s", r.method, r.path, code, r.want, body)
+		}
+	}
+	// With timeshift on or off, a channel does not open.
+	if code, _ := e.call(t, "POST", "/api/v1/live/"+channel+"/timeshift", viewer, device, profile); code != 404 && code != 503 {
+		t.Errorf("timeshift: %d", code)
+	}
+	for _, path := range []string{"/api/v1/continue", "/api/v1/mylist"} {
+		if got := get(path); !strings.Contains(got, "1408") {
+			t.Errorf("%s: %s", path, got)
+		}
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.requests != before {
+		t.Errorf("%d requests reached the provider", p.requests-before)
+	}
+}

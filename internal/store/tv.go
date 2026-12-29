@@ -131,7 +131,7 @@ const FirstFreeNumber = 100
 // channels first, then the others (TV, sport, radio, each by name) numbered
 // from FirstFreeNumber. Numbers are computed over all channels, so a
 // channel keeps its number in every section and in the favourites.
-func (s *Store) TVChannels(ctx context.Context, profileID int64, noAdult bool, section string, favoritesOnly bool, now time.Time) ([]TVChannel, error) {
+func (s *Store) TVChannels(ctx context.Context, profileID int64, a Audience, section string, favoritesOnly bool, now time.Time) ([]TVChannel, error) {
 	rows, err := s.r.QueryContext(ctx, `
 		SELECT i.id, coalesce(i.lcn, 0), i.display_title, i.image, i.section, i.quality, i.variant_count,
 			(SELECT coalesce(max(v.catchup_days), 0) FROM item v WHERE v.group_key = i.group_key AND v.kind = 'live' AND v.available = 1),
@@ -139,10 +139,10 @@ func (s *Store) TVChannels(ctx context.Context, profileID int64, noAdult bool, s
 			`+guideIDExpr+`
 		FROM item i
 		LEFT JOIN favorite f ON f.profile_id = ? AND f.kind = 'live' AND f.group_key = i.group_key AND i.group_key <> ''
-		WHERE i.kind = 'live' AND i.available = 1 AND i.visible = 1 AND i.primary_variant = 1 AND (? = 0 OR i.adult = 0)
+		WHERE i.kind = 'live' AND i.available = 1 AND `+a.card()+`
 		ORDER BY i.lcn IS NULL, i.lcn,
 			CASE i.section WHEN 'tv' THEN 0 WHEN 'sport' THEN 1 ELSE 2 END,
-			i.display_title COLLATE NOCASE, i.id`, profileID, noAdult)
+			i.display_title COLLATE NOCASE, i.id`, profileID)
 	if err != nil {
 		return nil, err
 	}
@@ -194,14 +194,14 @@ func (s *Store) TVChannels(ctx context.Context, profileID int64, noAdult bool, s
 // AttachFolders fills the folders of the channels: every category, in the
 // provider's order, in which a shown variant of the channel is. Keys match
 // BrowseCategories as subscription + ":" + id; ids may contain ':'.
-func (s *Store) AttachFolders(ctx context.Context, list []TVChannel, noAdult bool) error {
+func (s *Store) AttachFolders(ctx context.Context, list []TVChannel, a Audience) error {
 	if len(list) == 0 {
 		return nil
 	}
 	rows, err := s.r.QueryContext(ctx, `SELECT v.id, v.group_key, v.subscription_id || ':' || c.source_id
 		FROM item v JOIN category c ON c.subscription_id = v.subscription_id AND c.kind = v.kind AND c.source_id = v.category_id
-		WHERE v.kind = 'live' AND v.available = 1 AND v.visible = 1 AND (? = 0 OR v.adult = 0)
-		ORDER BY v.subscription_id, c.position, c.name COLLATE NOCASE`, noAdult)
+		WHERE v.kind = 'live' AND v.available = 1 AND v.visible = 1 AND `+a.allows("v")+`
+		ORDER BY v.subscription_id, c.position, c.name COLLATE NOCASE`)
 	if err != nil {
 		return err
 	}

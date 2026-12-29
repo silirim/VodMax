@@ -236,7 +236,7 @@ type accessLevel int
 const (
 	levelDevice accessLevel = iota // a paired device
 	levelViewer                    // and a chosen profile
-	levelMember                    // not a kids profile
+	levelMember                    // not a kids profile, nor one limited to the disk
 	levelAdmin                     // an admin profile (or the admin token)
 )
 
@@ -274,7 +274,7 @@ func (a *api) require(level accessLevel, h http.HandlerFunc) http.Handler {
 			writeJSON(w, http.StatusForbidden, map[string]string{"error": service.Localize(service.LangOf(r.Context()), service.ErrProfileRequired), "code": "profile_required"})
 			return
 		}
-		if (level == levelMember && id.Profile.Kind == "kids") || (level == levelAdmin && !id.Admin()) {
+		if (level == levelMember && (id.Profile.Kind == "kids" || id.Profile.LocalOnly)) || (level == levelAdmin && !id.Admin()) {
 			writeJSON(w, http.StatusForbidden, map[string]string{"error": service.Localize(service.LangOf(r.Context()), service.ErrForbidden), "code": "forbidden"})
 			return
 		}

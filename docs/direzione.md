@@ -90,7 +90,9 @@ uno, la proposta cambia.
 ### In famiglia
 
 - **Profili** per persona, con avanzamenti e preferiti propri; **profili
-  bambini** con soli contenuti adatti; PIN per gli amministratori.
+  bambini** con soli contenuti adatti; PIN per gli amministratori. Un profilo
+  può vedere **solo i titoli scaricati** e non occupare mai la connessione
+  ([0062](decisioni/0062-profili-solo-titoli-scaricati.md)).
 - **Dispositivi abbinati** con un codice breve, oppure accesso con l'account
   di casa (OpenID Connect: Authelia, Authentik, Keycloak).
 - **Una sola connessione del provider**, caso frequente: chi guarda ha la

@@ -1582,7 +1582,8 @@ const fromEntries = (pairs) => pairs.reduce((o, [k, v]) => { o[k] = v; return o;
     for (const p of list) {
       const box = el("section", { className: "box" }, el("h3", {}, p.name), el("div", { className: "facts" },
         el("span", {}, t("Tipo") + " ", el("b", {}, KINDS.find((k) => k[0] === p.kind)[1])),
-        el("span", {}, "PIN ", el("b", {}, p.has_pin ? t("sì") : t("no")))));
+        el("span", {}, "PIN ", el("b", {}, p.has_pin ? t("sì") : t("no"))),
+        p.local_only ? el("span", {}, el("b", {}, t("Solo titoli scaricati"))) : ""));
       const edit = button(t("Modifica"), () => { edit.disabled = true; box.append(profileForm(p)); });
       const del = button(t("Elimina"), async () => {
         if (!await window.VodMax.ask(t("Eliminare il profilo “{name}” con i suoi preferiti e i suoi avanzamenti?", { name: p.name }))) return;
@@ -1603,12 +1604,20 @@ const fromEntries = (pairs) => pairs.reduce((o, [k, v]) => { o[k] = v; return o;
     const pin = input({ type: "password", inputMode: "numeric", autocomplete: "new-password", maxLength: 8,
       placeholder: existing && existing.has_pin ? t("lascia vuoto per non cambiarlo") : t("facoltativo, 4-8 cifre") });
     const removePin = input({ type: "checkbox" });
+    const localOnly = input({ type: "checkbox", checked: Boolean(existing && existing.local_only) });
+    // An admin always sees everything.
+    const localRow = [el("label", {}, ""), el("label", { className: "check" }, localOnly, t("Solo titoli scaricati")),
+      el("p", { className: "note full" }, t("Vede i film e le serie sul disco del server (scaricati e raccolte) e le registrazioni, mai TV e catalogo in streaming: " +
+        "così non occupa la connessione. Non scarica e non registra. Dai un PIN agli altri profili, altrimenti può sceglierli."))];
+    const showLocal = () => { for (const x of localRow) x.hidden = kind.value === "admin"; };
+    kind.onchange = showLocal;
+    showLocal();
     const save = el("button", { className: "small primary focusable full", type: "submit" }, existing ? t("Salva") : t("Crea il profilo"));
-    const form = el("form", { className: "form" }, ...field(t("Nome"), name), ...field(t("Tipo"), kind), ...field("PIN", pin),
+    const form = el("form", { className: "form" }, ...field(t("Nome"), name), ...field(t("Tipo"), kind), ...field("PIN", pin), ...localRow,
       existing && existing.has_pin ? el("label", {}, "") : null, existing && existing.has_pin ? el("label", { className: "check" }, removePin, t("Togli il PIN")) : null, save);
     form.onsubmit = async (e) => {
       e.preventDefault();
-      const body = { name: name.value, kind: kind.value };
+      const body = { name: name.value, kind: kind.value, local_only: kind.value !== "admin" && localOnly.checked };
       if (pin.value) body.pin = pin.value;
       else if (removePin.checked) body.pin = "";
       try {
