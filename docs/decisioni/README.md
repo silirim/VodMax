@@ -66,7 +66,7 @@ Una decisione approvata si cambia solo con una nuova scheda che la sostituisce.
 | [0058](0058-vista-a-cartelle.md) | Vista a cartelle per TV, film e serie | **Approvata** |
 | [0059](0059-ip-pubblico-della-vpn-su-richiesta.md) | IP pubblico della VPN: chiesto a Cloudflare solo quando premi | Proposta |
 | [0060](0060-menu-pulsanti-e-titoli.md) | Aspetto: menu senza barra, pulsanti piatti, titoli sottili | **Approvata** |
-| [0062](0062-profili-solo-titoli-scaricati.md) | Profili che vedono solo i titoli scaricati | **Proposta** |
+| [0062](0062-profili-solo-titoli-scaricati.md) | Profili che vedono solo i titoli scaricati | **Approvata** |
 
 ## Ordine consigliato per decidere
 

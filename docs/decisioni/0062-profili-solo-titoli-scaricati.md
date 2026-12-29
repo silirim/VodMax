@@ -1,8 +1,8 @@
 # 0062 — Profili che vedono solo i titoli scaricati
 
-Stato: **Proposta** (29 dicembre 2026, idea del proprietario: "creare utenti
+Stato: **Approvata** (29 dicembre 2026, idea del proprietario: "creare utenti
 che possano vedere solo i programmi scaricati. in questo modo non possono
-occupare la connessione")
+occupare la connessione"; poi "il resto pubblicalo")
 
 ## Il problema
 
