@@ -201,9 +201,12 @@ func TestBackupKeepsProfiles(t *testing.T) {
 	// The film stays off "continue watching" once the catalog is back.
 	deadline := time.Now().Add(10 * time.Second)
 	for {
-		_, body = n.do(t, "GET", "/api/v1/progress/movie/"+strconv.FormatInt(findItem(t, n, "movie", "1408"), 10), nil, true)
-		if strings.Contains(string(body), `"position":600`) {
-			break
+		// The restore syncs in the background: until then the film is not there.
+		if _, body = n.do(t, "GET", "/api/v1/catalog/movie?q=1408", nil, true); !strings.Contains(string(body), `"items":[]`) {
+			_, body = n.do(t, "GET", "/api/v1/progress/movie/"+strconv.FormatInt(findItem(t, n, "movie", "1408"), 10), nil, true)
+			if strings.Contains(string(body), `"position":600`) {
+				break
+			}
 		}
 		if time.Now().After(deadline) {
 			t.Fatalf("progress not restored: %s", body)
